@@ -1,0 +1,71 @@
+# Local configuration and keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated artifacts
+node_modules/
+dist/
+.next/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+__pycache__/
+.venv/
+target/
+
+# Private local workloads
+.local-data/
+recordings/
+transcripts/
+model-cache/
+*.dump
+
+# Local credentials and tool state
+.envrc
+.npmrc
+.netrc
+*.env
+*.env.*
+!.env.example
+secrets/
+credentials*.json
+*service-account*.json
+id_rsa
+id_ed25519
+*.jks
+*.keystore
+*.tfstate*
+playwright/.auth/
+*.har
+
+# Private exports and local stores
+*.webm
+*.mp4
+*.m4a
+*.wav
+*.ogg
+*.mp3
+*.vtt
+*.srt
+transcript*.txt
+transcript*.json*
+*.sqlite*
+*.db
+backups/
+candidate-data/
+*.gguf
+*.onnx
+
+# Local builds and caches
+build/
+.cache/
+.turbo/
+.vite/
+.pnpm-store/
+*.tsbuildinfo
