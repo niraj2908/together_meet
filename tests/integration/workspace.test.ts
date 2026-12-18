@@ -2,14 +2,19 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { request } from "node:http";
+import { createInterface } from "node:readline";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { host } from "../../apps/api/src/config.ts";
 import { connection, type Status } from "../../apps/web/src/connection.ts";
 
+const dev = ["--conditions=source", "tools/watch.ts"];
+
 function rejectedStartup(port: string) {
-  const result = spawnSync(process.execPath, ["--conditions=source", "apps/api/src/main.ts"], {
+  const result = spawnSync(process.execPath, dev, {
     env: { ...process.env, API_PORT: port },
-    timeout: 5000,
+    timeout: 10000,
     encoding: "utf8",
   });
   assert.equal(result.status, 1);
@@ -24,7 +29,7 @@ test("startup rejects invalid settings before binding", () => {
 });
 
 test("development origin serves the client, rejects a second process and releases the port", {
-  timeout: 20000,
+  timeout: 30000,
 }, async (t) => {
   const probe = createServer();
   probe.listen(0, host);
@@ -35,17 +40,22 @@ test("development origin serves the client, rejects a second process and release
   const origin = `http://${host}:${port}`;
   await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-  const child = spawn(process.execPath, ["--conditions=source", "tools/dev.ts"], {
+  const index = "apps/web/dist/index.html";
+  const production = () => (existsSync(index) ? readFileSync(index, "utf8") : undefined);
+  const previous = production();
+  const child = spawn(process.execPath, dev, {
     env: { ...process.env, API_PORT: port, VITE_TEST_SECRET: "sensitive-fixture" },
-    timeout: 15000,
+    timeout: 25000,
   });
   const closed = once(child, "close");
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     await closed;
   });
-  const started = await Promise.race([once(child.stdout, "data"), closed]);
-  assert.ok(String(started[0]).includes(origin), "dev failed to start");
+  const output = createInterface({ input: child.stdout });
+  const [first] = await Promise.race([once(output, "line"), closed]);
+  assert.equal(first, JSON.stringify({ event: "listening", url: origin }));
+  assert.equal(production(), previous, "dev must not replace production HTML");
   const page = await fetch(origin);
   assert.equal(page.status, 200);
   assert.match(String(page.headers.get("content-security-policy")), /connect-src 'self'/);
@@ -54,7 +64,36 @@ test("development origin serves the client, rejects a second process and release
   assert.ok(script);
   const asset = await fetch(origin + script);
   assert.equal(asset.status, 200);
-  assert.doesNotMatch(await asset.text(), /sensitive-fixture|@fastify|node:fs|\/@fs\//);
+  const code = await asset.text();
+  assert.match(code, /__updates/);
+  assert.doesNotMatch(code, /sensitive-fixture|@fastify|node:fs|\/@fs\/|__VITE_PRELOAD__/);
+  assert.ok(!code.includes(process.cwd()));
+  const denied = await fetch(`${origin}/__updates`, {
+    headers: { origin: "https://example.org", accept: "text/event-stream" },
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get("access-control-allow-origin"), null);
+  const wrongHost = request(origin, { headers: { host: "untrusted.invalid" } });
+  const response = once(wrongHost, "response");
+  wrongHost.end();
+  const [blocked] = await response;
+  blocked.resume();
+  assert.equal(blocked.statusCode, 403);
+  const stream = await fetch(`${origin}/__updates`, { headers: { accept: "text/event-stream" } });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get("content-type") ?? "", /^text\/event-stream/);
+  assert.equal(stream.headers.get("cache-control"), "no-store");
+  const reader = stream.body?.pipeThrough(new TextDecoderStream()).getReader();
+  assert.ok(reader);
+  let update = "";
+  while (update.split("\n\n").length < 3) {
+    const chunk: ReadableStreamReadResult<string> = await reader.read();
+    assert.ok(!chunk.done);
+    update += chunk.value;
+    assert.ok(update.length < 1024);
+  }
+  assert.ok(update.endsWith(`data: ${script}\n\n`));
+  assert.match(update, /^data: \/assets\/[\w-]+\.css\n\ndata: \/assets\/[\w-]+\.js/);
   for (const path of ["/.env", "/package.json", "/src/main.tsx"]) {
     assert.equal((await fetch(origin + path)).status, 404);
   }
@@ -66,8 +105,14 @@ test("development origin serves the client, rejects a second process and release
   await client.refresh();
   assert.deepEqual(states, ["checking", "connected"]);
   assert.match(rejectedStartup(port), /Port in use/);
+  const stopped = once(output, "line");
   child.kill("SIGTERM");
+  assert.equal((await stopped)[0], JSON.stringify({ event: "stopped" }));
   assert.deepEqual(await closed, [0, null]);
+  assert.equal((await reader.read()).done, true);
   await client.refresh();
   assert.equal(states.at(-1), "unavailable");
+  probe.listen(address.port, host);
+  await once(probe, "listening");
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
 });

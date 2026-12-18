@@ -1,6 +1,6 @@
 # Testing strategy
 
-Official guides reviewed 2026-12-18. No test runner selected or installed by this stage.
+Official guides reviewed 2026-12-18. The Stage 0 comparison below preceded the selection of Node’s test runner.
 
 | Layer | Candidate and reason | Representative evidence |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ For AI measure word and character error by language, attribution errors, languag
 
 ## Stage 1 verification
 
-Use the [root commands](DEVELOPMENT_WORKFLOW.md) with one Node test worker. Contract tests reject wrong fields, types and states. Fastify injection covers both health routes, an in-flight request during drain, security headers, body denial, unsupported methods and fixed errors. Browser-independent tests exercise guarded API detection, loading, abort, timeout, stale and invalid responses. The import check scans literal imports and manifests. It cannot prove isolation against computed imports or hostile code.
+Use the [root commands](DEVELOPMENT_WORKFLOW.md) with one Node test worker. Contract tests reject wrong fields, types and states. Fastify injection covers both health routes, an in-flight request during drain, security headers, body denial, unsupported methods and fixed errors. Browser-independent tests exercise guarded API detection, loading, abort, timeout, stale and invalid responses. The import check uses Vite’s parser to review imports and re-exports alongside manifests. Computed imports are confined to the hot-update client. This check cannot isolate hostile code.
 
-Integration launches the development entry point on a temporary loopback port, fetches HTML and JavaScript, rejects source paths, runs the frontend client over real HTTP and checks failed startup, SIGTERM and subsequent connection failure. This suite requires a free local socket. It does not render React.
+Integration launches the watcher on a temporary loopback port and verifies asset updates, source denial, foreign Host and Origin rejection, real HTTP readiness, failed startup, SIGTERM with an open stream and immediate port reuse. This suite requires a free local socket. It does not render React.
 
-For a real browser pass, open the development URL and inspect network and console output. Verify same-origin assets and a ready response, Tab to Refresh, press Enter and observe a second request. Check 320 CSS pixel reflow and the focus outline. Stop the process and refresh within the still-open document to check failure. Do not grant media permissions. Record browser version, limitations and resource observations in the stage report. Additional engines and assistive technology remain separate gates.
+For a real browser pass, open the development URL and inspect network and console output. Verify same-origin assets and a ready response, Tab to Refresh, press Enter and observe a second request. Check 320 CSS pixel reflow and the focus outline. In an isolated source copy, change and restore a heading and a CSS color. Verify both updates without navigation. Temporarily change the liveness response and check the new and restored responses with one listener. Confirm the production artifacts are unchanged. Stop the process and refresh within the still-open document to check failure. Do not grant media permissions. Record browser version, limitations and resource observations in the stage report. Additional engines and assistive technology remain separate gates.

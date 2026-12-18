@@ -1,5 +1,6 @@
 import Fastify, { type FastifyReply } from "fastify";
 import { health } from "@together/contracts";
+import { host } from "./config.ts";
 
 const headers = {
   "cache-control": "no-store",
@@ -37,6 +38,14 @@ export function createApp() {
 
   app.addHook("onRequest", async (request, reply) => {
     reply.headers(headers);
+    const authority = `${host}:${request.socket.localPort}`;
+    const origin = request.headers.origin;
+    if (
+      (request.socket.localPort && request.headers.host !== authority) ||
+      (origin !== undefined && origin !== `http://${authority}`)
+    ) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
     if (
       request.headers["transfer-encoding"] ||
       Number(request.headers["content-length"] ?? 0) > 0

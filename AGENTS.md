@@ -21,7 +21,7 @@ Build a genuine privacy-first multilingual communication product and credible pu
 - Keep browser code in `apps/web/src`. Use semantic controls, visible focus, responsive layout and explicit unavailable states. Capability detection must never capture media, activate optional APIs or upload diagnostic results.
 - Construct Fastify in `apps/api/src/app.ts`. Keep process lifecycle and environment parsing outside request handlers. Bind only to loopback, keep responses minimal and avoid logging request data.
 - Keep `packages/contracts/src` platform-independent. Validate untrusted payloads at runtime. Change both consumers and malformed-input tests together. Keep browser and server imports separate.
-- `tools/dev.ts` serves Vite output and health checks on one origin. Run `pnpm dev`, open `http://127.0.0.1:5173/`, stop with Ctrl+C and restart after edits. Set `API_PORT` in the process environment to change the port. Never expose the checkout as a static directory.
+- `tools/watch.ts` supervises `tools/dev.ts`, which serves Vite output and health checks on one origin. Run `pnpm dev`, open `http://127.0.0.1:5173/` and stop with Ctrl+C. Web modules update in place. API and contract source edits restart the listener automatically. Set `API_PORT` in the process environment to change the port. Never expose the checkout as a static directory.
 
 ## Verification and handoff
 

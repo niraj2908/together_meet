@@ -1,25 +1,45 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import test from "node:test";
+import { parseSync, Visitor } from "vite";
 
 const packages = {
   "packages/contracts": [],
   "apps/web": ["@together/contracts", "react", "react-dom"],
   "apps/api": ["@together/contracts", "fastify"],
 };
-test("runtime dependencies and source imports respect workspace boundaries", () => {
+test("runtime dependencies, literal imports and re-exports respect workspace boundaries", () => {
   for (const [dir, allowed] of Object.entries(packages)) {
     const manifest = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"));
     assert.deepEqual(Object.keys(manifest.dependencies ?? {}).sort(), allowed);
     const root = resolve(dir, "src") + sep;
-    for (const file of globSync("**/*.{ts,tsx}", { cwd: root })) {
-      const source = readFileSync(resolve(root, file), "utf8");
-      const imports = source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?)["']([^"']+)["']/g);
-      for (const [, name] of imports) {
-        assert.ok(name);
+    const files = globSync("**/*.{ts,tsx}", { cwd: root });
+    assert.ok(files.length > 0);
+    for (const file of files) {
+      const path = resolve(root, file);
+      const { program, errors } = parseSync(file, readFileSync(path, "utf8"));
+      assert.deepEqual(errors, []);
+      const names: string[] = [];
+      new Visitor({
+        ImportDeclaration(node) {
+          names.push(node.source.value);
+        },
+        ExportAllDeclaration(node) {
+          names.push(node.source.value);
+        },
+        ExportNamedDeclaration(node) {
+          if (node.source) names.push(node.source.value);
+        },
+        ImportExpression({ source }) {
+          if (source.type === "Literal" && typeof source.value === "string")
+            names.push(source.value);
+          else assert.equal(path, resolve("apps/web/src/hot.ts"), "Unexpected computed import");
+        },
+      }).visit(program);
+      for (const name of names) {
         if (name.startsWith(".")) {
-          assert.ok(resolve(root, file, "..", name).startsWith(root), `${file} imports ${name}`);
+          assert.ok(resolve(dirname(path), name).startsWith(root), `${file} imports ${name}`);
         } else {
           assert.ok(
             allowed.some((pkg) => name === pkg || name.startsWith(`${pkg}/`)) ||

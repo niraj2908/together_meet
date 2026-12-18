@@ -6,7 +6,7 @@ export const health = {
 
 type Health = (typeof health)[keyof typeof health];
 
-export function matchesHealth<T extends Health>(value: unknown, expected: T): value is T {
+export function matchesHealth(value: unknown, expected: Health): boolean {
   return (
     typeof value === "object" &&
     value !== null &&

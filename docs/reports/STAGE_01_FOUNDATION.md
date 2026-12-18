@@ -2,7 +2,56 @@
 
 2026-12-18 · Local checks passed · Pending maintainer review
 
-## Executive summary and baseline
+## Stage 1.1 independent review · 2026-12-18
+
+The human committed Stage 1 as `4bdb462` during an interruption. On resumption, `main` had a clean worktree, the expected origin and 69 tracked files matching the pre-interruption review copy. Stage 1.1 is a follow-up to that commit. No Git writes, new dependencies, global changes, external application testing, spending or Stage 2 work.
+
+### Confirmed and corrected
+
+- The earlier PATH override selected an isolated toolchain because the shell provided Node 26.0.0 and pnpm 10.18.0. Verified the Node archive SHA-256 and pnpm SHA-512 against the previously obtained values and extracted independent tools. With Node 26.15.1 ARM64 and pnpm 11.29.1 on PATH, no application command depends on files in the original ignored cache. See [setup](../engineering/DEVELOPMENT_WORKFLOW.md).
+- The original development command built once. Added entry-module replacement and CSS updates via Vite watch, a same-origin event stream and a limited TypeScript watcher. The review caught temporary-config restart loops, a premature Vite preload placeholder and dev output written to dist. Native config loading, post-generation publication and explicit watch write suppression fixed them. See [ADR 0004](../architecture/decisions/ADR-0004-frontend-and-backend.md).
+- A loopback bind alone accepted arbitrary Host values. Bound requests now require the printed authority and matching Origin when present. Tests deny foreign origins and hostnames, validate headers and body rejection, and check seven unsupported methods. Kept the one-origin design, fixed errors, explicit timeouts and closed payloads. Removed an overly broad generic type predicate. Accept valid JSON media types with different casing or whitespace.
+- The original integration test launched the server directly. It could miss watcher failures. It now exercises the supervised command, port conflicts, the live update stream, source denial, production HTML isolation and port reuse after SIGTERM. Browser unit tests check abort signals and the exact four-second deadline with controlled time. Import tests use Vite’s parser for imports and re-exports. Reviewed the static graph without finding cycles. Computed asset imports are limited to the development client.
+- Code changes cover the root dev command, tools/dev.ts and tools/watch.ts, API app and startup, web TS configuration, entry, hot client and response handling, the contract matcher and focused tests. Documentation updates cover the README, progress, agent guide, repository map, ADR, inventory, workflow, testing and this report. Git ownership remains exclusively with the maintainer.
+
+### Reproducibility and security evidence
+
+The source-only copy excluded Git metadata, dependencies, credentials, builds and caches. With a fresh store, the initial sandboxed registry attempt failed before packages were installed. The authorized `pnpm install --frozen-lockfile --ignore-scripts` fetched 76 packages with zero reuse in 29.8 s. All 11 direct links including both internal links resolved inside that copy. A second clean copy containing the revised sources installed offline from that new store in 0.95 s. Both copies passed `pnpm check`. SHA-256 matched all nine outputs across both copies and the working checkout. These were local macOS runs on the same computer.
+
+The dependency versions and lockfile are unchanged. `pnpm store status` reported untouched packages. Rechecked 130 SHA-512 integrity entries, the inventory counts and 76 installed manifests with no preinstall, install or postinstall scripts. TypeScript, Biome, Rolldown and Lightning CSS native files were ARM64. `pnpm audit --json` initially hit sandbox network restrictions. The completed registry check reported zero known advisories across 130 entries. It does not certify action bundles, runtime binaries, optional platforms or unpublished issues.
+
+Parsed CI YAML locally. Checked main push and pull-request triggers, read-only contents, disabled credential persistence and caching, three full commit pins, version declarations, root working directory, frozen install, timeout, cancellation and no deployment. Ran the install and check commands locally with CI set. Hosted Actions, Linux and action internals remain unverified. No actionlint executable was installed.
+
+### Browser and lifecycle evidence
+
+Used installed Chrome 159.0.8154.108 headless with an isolated profile after the in-app connection failed. Checked 375×812, 390×844, 768×1024, 1366×768, 1440×900 and 320×800 CSS pixels with reduced motion. No horizontal overflow or active animations. Tab focused the 44 px button with a 3 px outline. Computed contrast from the CSS color pairs was at least 5.75 to 1 for text, 5.96 to 1 for focus and 5.45 to 1 for the status symbols.
+
+Enter issued another readiness request. Holding a local request showed loading, then timeout. Releasing the hold and refreshing recovered. Ten rapid refreshes ended connected. Simulated missing and restricted browser APIs produced eight unavailable entries. No media prompt, third-party page request, CSP violation or unexpected exception in the final run. After shutdown the expected connection refusal produced Backend unavailable.
+
+In the isolated copy, modified and restored a TSX heading, stylesheet color and API liveness response. Browser document time origin stayed unchanged for both frontend edits and reversions. Each API edit replaced the sole listener and served the expected new response. Compared restored sources byte for byte. Verified production hashes before and after watch, no update code in built web assets, and 404 for development paths on the compiled API. A second `pnpm dev` exited 1 with a port conflict. Real terminal Ctrl+C logged stopped and exited 0. No remaining sampled descendants or open test listener.
+
+### Measured resources
+
+| Local observation | Stage 1.1 result |
+| --- | --- |
+| Volume available | 20.48 GiB initially, 18.93 GiB before fresh install and 18.72 GiB afterward. Final sample 19.39 GiB, above the 15 GiB reserve |
+| Workspace | About 1.49 GiB including ignored evidence. Root node_modules 166 MiB, store 166 MiB, .cache 1.16 GiB including about 731 MiB of review copies, isolated tools and browser evidence. Kept all generated files ignored |
+| Timings | Separate warm pnpm runs took 0.87 s for test, 1.53 s for test:integration and 1.11 s for build. Full checks in the two copies took 9.55 s and 12.29 s. All 12 unit and boundary tests and both integration tests passed, zero skipped |
+| Web assets | 227,326 bytes total, 71,348 bytes with per-file Node gzip. JS 223,525 bytes, 69,533 gzip |
+| Development | Warm spawn to listener 598 ms and ready fetch 622 ms. Sampled 179,472 KiB RSS for the serving process and about 445 MiB summed across pnpm and descendants. Shared pages may be counted repeatedly |
+| Compiled API | 97 ms to listener, 102 ms to readiness, 80,752 KiB sampled RSS |
+
+Times and memory are single observations. Directory sizes include shared APFS blocks. Machine-wide free space varies independently of this work. No capacity, encryption or production security conclusions follow.
+
+### Disposition
+
+- **BLOCKER** and **HIGH** · None found for the authorized local gate. The original high risks below continue to preclude public service.
+- **MEDIUM** · Hosted Linux CI, other engines, real mobile devices and assistive technology remain unverified. Resolve before relying on those platforms.
+- **LOW** · Hot entry replacement can reset React state. Reload HTML shell edits and restart after tooling changes. No full component state preservation or comprehensive accessibility audit.
+
+Reproduce using the [root commands](../../README.md). The next decision is manual review and commit of Stage 1.1. Suggested commit is `fix: enable local hot updates and verify workspace reproducibility`. Stage 2 requires separate authorization.
+
+## Original Stage 1 executive summary and baseline
 
 Together Meet now has a runnable local diagnostics page, health API, strict workspace and verification workflow. No authentication, meetings, media processing, AI, remote control, persistent data or hosting was implemented. All future requirements remain in the [feature matrix](../product/FEATURE_MATRIX.md). Additional spend was zero.
 
@@ -10,7 +59,7 @@ The physical directory and Git root matched the designated Desktop checkout. Rea
 
 ## Runtime, structure and changes
 
-The original tools were Node 26.0.0 and pnpm 10.18.0. Selected Node 26.15.1 LTS over the shorter remaining 24 and 22 lines. Verified the native archive against [Node SHA-256](https://nodejs.org/dist/v26.15.1/SHASUMS256.txt) and pnpm 11.29.1 against registry SHA-512. Used ignored local tools. The original pnpm tries to provision the pinned version outside the project and was sandbox-blocked. Select the local tools before running commands here. See [ADR 0003](../architecture/decisions/ADR-0003-workspace-and-runtime.md) and [ADR 0004](../architecture/decisions/ADR-0004-frontend-and-backend.md).
+The original tools were Node 26.0.0 and pnpm 10.18.0. Selected Node 26.15.1 LTS over the shorter remaining 24 and 22 lines. Verified the native archive against [Node SHA-256](https://nodejs.org/dist/v26.15.1/SHASUMS256.txt) and pnpm 11.29.1 against registry SHA-512. Used ignored local tools. The original pnpm tries to provision the pinned version outside the project and was sandbox-blocked. The current workflow accepts any installation of the pinned versions on PATH. See [ADR 0003](../architecture/decisions/ADR-0003-workspace-and-runtime.md) and [ADR 0004](../architecture/decisions/ADR-0004-frontend-and-backend.md).
 
 | Change | Files and responsibilities |
 | --- | --- |
@@ -59,12 +108,12 @@ Apple M1, macOS 26.6.1, ARM64, 8 GiB unified memory. Single local observations w
 
 No inference, network load, real meeting, cross-platform performance or production capacity conclusion follows from these measurements.
 
-## Risks and next decision
+## Original Stage 1 risks and next decision
 
 - **Stage 1 blockers** · None observed locally.
 - **High before public use** · No transport deployment, origin and identity enforcement, media protection, abuse controls, capacity proof or hosted cost guarantees. Keep local only.
 - **Medium** · Linux CI, other engines, mobile devices, screen readers and broader accessibility remain unverified. Literal import checks do not secure hostile code. Review dependency notices and product licensing before distribution.
-- **Low** · Restart required after edits. The in-app browser bridge was unavailable. Headless Chrome covered the local interface. Registry and action checks cannot exclude upstream compromise.
+- **Low** · The original restart limitation was addressed in Stage 1.1. The in-app browser bridge was unavailable. Headless Chrome covered the local interface. Registry and action checks cannot exclude upstream compromise.
 
 Follow the [workflow](../engineering/DEVELOPMENT_WORKFLOW.md). With the selected binaries on PATH, reproduce from the root.
 
@@ -79,4 +128,4 @@ pnpm dev
 
 Stop with Ctrl+C. To withdraw the local prototype, stop the process and have the maintainer select the reviewed baseline in their own terminal. No stored application state requires migration.
 
-Next decision for Niraj Kumar Singh is review and manual commit. Stage 2 identity, invitations and admission require separate authorization and denial tests. Suggested commit is `feat: establish typed workspace and local system diagnostics`.
+Niraj Kumar Singh subsequently committed Stage 1 as `4bdb462`. Stage 2 identity, invitations and admission require separate authorization and denial tests. Suggested commit is `feat: establish typed workspace and local system diagnostics`.

@@ -7,7 +7,7 @@ Reviewed 2026-12-18 against registry metadata, installed manifests, the lock and
 | react 19.3.1 | Oct 14 | [React team](https://github.com/react/react) | MIT | 0 / 0 | Browser state and lifecycle. Native DOM |
 | react-dom 19.3.1 | Oct 14 | [React team](https://github.com/react/react) | MIT | 2 / 2 | Browser renderer. Replace together with React |
 | fastify 5.12.10 | Dec 15 | [Fastify team](https://github.com/fastify/fastify) | MIT | 44 / 44 | Node HTTP, hooks and injection. Node HTTP directly |
-| vite 8.4.4 | Dec 15 | [Vite team](https://github.com/vitejs/vite) | MIT | 42 / 16 | Static browser build. Direct Rolldown with asset handling |
+| vite 8.4.4 | Dec 15 | [Vite team](https://github.com/vitejs/vite) | MIT | 42 / 16 | Browser builds, development watch and import analysis. Direct Rolldown with asset handling |
 | typescript 7.0.2 | Jul 8 | [Microsoft](https://github.com/microsoft/TypeScript) | Apache-2.0 | 20 / 1 | Type checker and Node emit. JS with checked JSDoc loses TS syntax |
 | @biomejs/biome 2.6.11 | Dec 12 | [Biome team](https://github.com/biomejs/biome) | MIT OR Apache-2.0 | 10 / 1 | Lint and format. ESLint plus Prettier |
 | @types/node 26.6.12 | Dec 10 | [DefinitelyTyped contributors](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node) | MIT | 1 / 1 | Server and test types. Revisit if Node bundles equivalent declarations |

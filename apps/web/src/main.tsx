@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { watchAssets } from "./hot.ts";
 import { capabilities } from "./capabilities.ts";
 import { connection, type Status } from "./connection.ts";
 
@@ -124,4 +125,7 @@ function Diagnostics() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
-createRoot(root).render(<Diagnostics />);
+const app = createRoot(root);
+app.render(<Diagnostics />);
+
+if (import.meta.env.TOGETHER_WATCH === true) watchAssets(() => app.unmount());

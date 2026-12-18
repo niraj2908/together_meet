@@ -10,13 +10,13 @@ A blocker prevents the stated gate. High denotes material privacy, safety, cost 
 
 ## Stage 1 local development
 
-Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [pnpm](https://registry.npmjs.org/pnpm/11.29.1) from `packageManager` through an existing version manager or isolated tool directory. Verify archive integrity before use. Do not replace system tools. A version mismatch should be fixed in the shell before installing. On the original verification checkout only, the ignored local tools can be selected for this shell with `export PATH="$PWD/.cache/runtime/bin:$PWD/.cache/bin:$PATH"`. Those files are outside the submitted source.
+Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [pnpm](https://registry.npmjs.org/pnpm/11.29.1) from `packageManager` through an existing version manager or isolated tool directory. Verify archive integrity before use. Do not replace system tools. A version mismatch should be fixed in the shell before installing. For an isolated POSIX setup, unpack the matching native Node archive and [pnpm archive](https://registry.npmjs.org/pnpm/-/pnpm-11.29.1.tgz) in a private tools directory. Compare the Node SHA-256 with the release checksums and pnpm SHA-512 with the registry integrity field. Put Node’s bin directory and a bin directory with a `pnpm` link to the extracted `bin/pnpm.mjs` first on the current shell’s PATH. Verify both versions below. The app never looks in a checkout-specific runtime directory.
 
 | From the root | Effect |
 | --- | --- |
 | `node -v` and `pnpm -v` | Expect v26.15.1 and 11.29.1 |
 | `pnpm install --frozen-lockfile` | Install reviewed versions, with dependency scripts disabled in workspace settings |
-| `pnpm dev` | Build the web app in memory and serve it with the API at <http://127.0.0.1:5173/> |
+| `pnpm dev` | Watch the API and serve hot web updates with it at <http://127.0.0.1:5173/> |
 | `pnpm typecheck` | Validate contracts, API, web, tools and tests |
 | `pnpm lint` | Run Biome with warnings treated as failures |
 | `pnpm format` and `pnpm format:check` | Write or verify supported TS, TSX, CSS and JSON files |
@@ -25,6 +25,6 @@ Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [
 | `pnpm check` | Run all read-only quality checks, tests and builds in sequence |
 | `pnpm audit` | Query registry advisories separately. Report network failures as unknown |
 
-No dotenv files are read. [The example](../../.env.example) documents the single process setting. Use `API_PORT=5174 pnpm dev` in a POSIX shell if the default port is occupied. Valid ports are decimal 1024–65535. Stop with Ctrl+C. Restart after editing. Refresh in the page repeats diagnostics only. After a build, `node apps/api/dist/main.js` runs just the health API in this installed workspace. Stop the development process first or select a different port.
+No dotenv files are read. [The example](../../.env.example) documents the single process setting. Use `API_PORT=5174 pnpm dev` in a POSIX shell if the default port is occupied. Valid ports are decimal 1024–65535. Stop with Ctrl+C. The watcher restarts the API for TypeScript changes in apps/api/src or packages/contracts/src. Vite rebuilds client code and styles. The browser replaces the entry module in the current document and can reset React state. Reload for HTML shell changes or if EventSource is unavailable. Restart for configuration changes or after a failed startup. Refresh in the page repeats diagnostics only. After a build, `node apps/api/dist/main.js` runs just the health API in this installed workspace. Stop the development process first or select a different port.
 
 A local run needs loopback socket access. If denied, run in an authorized local terminal. Never widen the bind address. Keep credentials and participant data out of this prototype. See [Stage 1 decisions](../architecture/decisions/ADR-0004-frontend-and-backend.md) for deployment gaps.

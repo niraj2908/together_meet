@@ -16,7 +16,6 @@ test("live and initialized with private no-store headers", async (t) => {
   for (const status of ["live", "ready"]) {
     const r = await app.inject({
       url: `/health/${status}`,
-      headers: { origin: "https://example.org" },
     });
     assert.equal(r.statusCode, 200);
     assert.deepEqual(r.json(), { status });
@@ -75,12 +74,14 @@ test("unknown route, malformed request and internal errors never echo input", as
 test("health endpoints allow only GET and reject bodies", async (t) => {
   const app = createApp();
   t.after(() => app.close());
-  for (const method of ["POST", "OPTIONS", "PUT", "DELETE", "HEAD"] as const) {
+  for (const method of ["POST", "OPTIONS", "PUT", "DELETE", "HEAD", "PATCH", "TRACE"] as const) {
     const r = await app.inject({ method, url: "/health/live?x=1" });
     assert.equal(r.statusCode, 405);
     assert.equal(r.headers.allow, "GET");
   }
-  const r = await app.inject({ method: "POST", url: "/health/ready", payload: "x".repeat(2048) });
-  assert.equal(r.statusCode, 413);
-  assert.deepEqual(r.json(), { error: "body_not_allowed" });
+  for (const payload of ["x", "x".repeat(2048)]) {
+    const r = await app.inject({ method: "POST", url: "/health/ready", payload });
+    assert.equal(r.statusCode, 413);
+    assert.deepEqual(r.json(), { error: "body_not_allowed" });
+  }
 });

@@ -10,15 +10,21 @@ Stage 1 runs a local diagnostics page and a health API. Meetings, authentication
 
 ## Run locally
 
-Use **Node.js 26.15.1** and **pnpm 11.29.1** in the current shell. The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). See the [development workflow](docs/engineering/DEVELOPMENT_WORKFLOW.md) for setup and troubleshooting.
+Select **Node.js 26.15.1** and **pnpm 11.29.1** in your shell using an existing version manager or the [isolated setup instructions](docs/engineering/DEVELOPMENT_WORKFLOW.md). The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). A fresh checkout needs registry access for the first install. No pre-existing project cache, credentials, containers or paid services are required.
 
 ```sh
+node -v
+pnpm -v
 pnpm install --frozen-lockfile
 pnpm check
 pnpm dev
 ```
 
-Open [the diagnostics page](http://127.0.0.1:5173/). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Stop with Ctrl+C and restart after edits. No credentials, containers or paid services are required.
+Open [the diagnostics page](http://127.0.0.1:5173/). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Web code and styles update without navigating away. React state can reset. API and shared contract TypeScript changes restart the listener automatically. Stop with Ctrl+C.
+
+Run `pnpm test` for unit and boundary checks, `pnpm test:integration` for loopback checks and `pnpm build` for production output. `pnpm check` runs all three plus type checking, linting and format verification.
+
+If the port is busy, use `API_PORT=5174 pnpm dev` in a POSIX shell and open the printed URL. If installation rejects the engine, verify both versions above before retrying. Restart after configuration changes or a failed startup. HTML shell edits may require a browser reload.
 
 See the [Stage 1 report](docs/reports/STAGE_01_FOUNDATION.md) for test, browser, resource and audit evidence.
 

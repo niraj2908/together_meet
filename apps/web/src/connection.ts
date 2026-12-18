@@ -12,7 +12,7 @@ async function probe(request: typeof fetch, signal: AbortSignal): Promise<Status
   if (!response.ok) return "unavailable";
   if (
     response.status !== 200 ||
-    response.headers.get("content-type")?.split(";")[0] !== "application/json"
+    response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
   )
     return "invalid";
   try {

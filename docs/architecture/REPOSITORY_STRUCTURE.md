@@ -13,7 +13,7 @@ Keep raw recordings, candidate data, model weights, local dumps and credentials 
 | `apps/web/src` | React diagnostics, capability checks and cancellation-aware readiness client. Browser types only |
 | `apps/api/src` | Fastify factory, process configuration, lifecycle and API-only entry point. Node types only |
 | `packages/contracts/src` | Closed health payloads and exact runtime matching. Both apps import the package root. No platform dependencies |
-| `tools/dev.ts` | Local composition of Vite build output with the API. No browser dependency on server code |
+| `tools/watch.ts` and `tools/dev.ts` | Supervise the loopback process and serve watched Vite outputs. The dev-only client in `apps/web/src/hot.ts` consumes asset notifications |
 | `tests` and `tests/integration` | Unit, dependency boundary, network and process verification |
 | `.github/workflows/check.yml` | Read-only CI on main pushes and pull requests targeting main |
 

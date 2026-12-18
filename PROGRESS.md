@@ -1,8 +1,12 @@
 # Engineering progress
 
+## Stage 1.1 · 2026-12-18
+
+Reviewed the human Stage 1 commit `4bdb462`. Reproduced a frozen install with an empty store. Added frontend module replacement, scoped API restarts and stricter host, origin and regression checks. Verified Chrome reflow, recovery, content updates, shutdown and production isolation. See [review evidence](docs/reports/STAGE_01_FOUNDATION.md). Hosted CI remains unverified. Stage 1.1 awaits manual commit. Stage 2 remains unauthorized.
+
 ## Stage 1 · 2026-12-18
 
-Implemented the strict pnpm workspace, loopback diagnostics, health API, shared contracts, checks and CI workflow on the human commit `fb48b7f`. Local verification passed with Node 26.15.1 and pnpm 11.29.1. See the [report](docs/reports/STAGE_01_FOUNDATION.md) for results and limitations. Hosted CI is unverified. Human review and Git publication remain pending.
+Implemented the strict pnpm workspace, loopback diagnostics, health API, shared contracts, checks and CI workflow on the human commit `fb48b7f`. Local verification passed with Node 26.15.1 and pnpm 11.29.1. See the [report](docs/reports/STAGE_01_FOUNDATION.md) for results and limitations. Hosted CI is unverified. The maintainer subsequently committed Stage 1 as `4bdb462`.
 
 Stage 2 requires separate authorization. No provider, product license or public release has been selected.
 
