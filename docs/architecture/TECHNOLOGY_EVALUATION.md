@@ -39,3 +39,7 @@ See [test tool comparison](../engineering/TESTING_STRATEGY.md) and [hosting choi
 Use one editor and one synchronization strategy for the first comparison against server-ordered edits. Require a demonstrated gap before shipping multiple engines. Reject offline updates from revoked writers before merging and test document rollback without restoring old permissions. Keep authentication recovery and security patch ownership explicit before favoring self-hosting. Compare the API and ORM candidates against a minimal validated request and parameterized SQL baseline.
 
 Treat model downloads as a separate cost and privacy decision. Measure a cold start and a concurrent call on the same device. Reject a local processing label if content leaves the device during any fallback. Disable unsupported features and retain manual controls.
+
+## Stage 1 outcome
+
+Selected React and Vite for browser rendering, Fastify for the modular API and a dependency-free literal health schema. A single loopback origin avoids a proxy and cross-origin policy exceptions. The [runtime decision](decisions/ADR-0003-workspace-and-runtime.md) records the Node, pnpm, TypeScript, Biome and test runner choices. The [application decision](decisions/ADR-0004-frontend-and-backend.md) records costs, alternatives and reversal criteria. See the [inventory](../engineering/DEPENDENCY_INVENTORY.md) for package-level evidence. The earlier provider, database, identity, editor and media comparisons remain proposals.

@@ -1,0 +1,9 @@
+{
+  "name": "@together/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@together/contracts": "workspace:*",
+    "fastify": "5.12.10"
+  }
+}

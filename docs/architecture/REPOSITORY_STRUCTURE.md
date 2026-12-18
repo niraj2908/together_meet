@@ -2,6 +2,19 @@
 
 Current root contains public orientation, agent rules, contribution and security guidance, progress and text/ignore policies. Under docs, product owns scope and gates, design owns interaction and accessibility, architecture owns decisions, security owns boundaries, engineering owns validation, infrastructure owns costs, roadmap owns sequencing and reports capture dated evidence.
 
-Proposed after authorization, apps/web would own PWA presentation, apps/api would own server modules and packages/contracts would contain versioned wire schemas without secrets or database clients. Introduce shared packages only after two real consumers exist. Keep provider types in adapters. Place focused tests beside code and cross-boundary journeys in a dedicated test suite once needed.
+In the Stage 0 proposal, apps/web would own PWA presentation, apps/api would own server modules and packages/contracts would contain versioned wire schemas without secrets or database clients. Introduce shared packages only after two real consumers exist. Keep provider types in adapters. Place focused tests beside code and cross-boundary journeys in a dedicated test suite once needed.
 
-Keep raw recordings, candidate data, model weights, local dumps and credentials outside version control. No application directories are needed for Stage 0.
+Keep raw recordings, candidate data, model weights, local dumps and credentials outside version control. No application directories were needed for Stage 0.
+
+## Stage 1 layout
+
+| Path | Responsibility |
+| --- | --- |
+| `apps/web/src` | React diagnostics, capability checks and cancellation-aware readiness client. Browser types only |
+| `apps/api/src` | Fastify factory, process configuration, lifecycle and API-only entry point. Node types only |
+| `packages/contracts/src` | Closed health payloads and exact runtime matching. Both apps import the package root. No platform dependencies |
+| `tools/dev.ts` | Local composition of Vite build output with the API. No browser dependency on server code |
+| `tests` and `tests/integration` | Unit, dependency boundary, network and process verification |
+| `.github/workflows/check.yml` | Read-only CI on main pushes and pull requests targeting main |
+
+Root configuration owns shared strictness and quality tools. Each application owns its runtime dependencies. The package export selects TypeScript for types and the source condition during development and tests. The compiled API uses the default JavaScript export. Build contracts first. Keep generated `dist`, stores and caches ignored.

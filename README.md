@@ -6,7 +6,21 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
-Stage 0 covers requirements, research and engineering policy. No application, downloadable client, deployed service or measured capacity exists. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
+Stage 1 runs a local diagnostics page and a health API. Meetings, authentication, media encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
+
+## Run locally
+
+Use **Node.js 26.15.1** and **pnpm 11.29.1** in the current shell. The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). See the [development workflow](docs/engineering/DEVELOPMENT_WORKFLOW.md) for setup and troubleshooting.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+pnpm dev
+```
+
+Open [the diagnostics page](http://127.0.0.1:5173/). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Stop with Ctrl+C and restart after edits. No credentials, containers or paid services are required.
+
+See the [Stage 1 report](docs/reports/STAGE_01_FOUNDATION.md) for test, browser, resource and audit evidence.
 
 ## Product direction
 

@@ -1,0 +1,17 @@
+{
+  "files": {
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.css",
+      "**/*.json",
+      "!!**/dist",
+      "!!**/node_modules",
+      "!!**/.cache",
+      "!!**/.pnpm-store",
+      "!!**/.git"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "rules": { "preset": "recommended" } }
+}

@@ -7,3 +7,24 @@
 5. Update progress, milestone README and relevant decisions. Report severity, limitations, rollback and recommended Conventional Commit to the maintainer. Stop at the stage boundary.
 
 A blocker prevents the stated gate. High denotes material privacy, safety, cost or reliability exposure. Medium requires mitigation before the affected pilot. Low covers minor documentation or process gaps.
+
+## Stage 1 local development
+
+Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [pnpm](https://registry.npmjs.org/pnpm/11.29.1) from `packageManager` through an existing version manager or isolated tool directory. Verify archive integrity before use. Do not replace system tools. A version mismatch should be fixed in the shell before installing. On the original verification checkout only, the ignored local tools can be selected for this shell with `export PATH="$PWD/.cache/runtime/bin:$PWD/.cache/bin:$PATH"`. Those files are outside the submitted source.
+
+| From the root | Effect |
+| --- | --- |
+| `node -v` and `pnpm -v` | Expect v26.15.1 and 11.29.1 |
+| `pnpm install --frozen-lockfile` | Install reviewed versions, with dependency scripts disabled in workspace settings |
+| `pnpm dev` | Build the web app in memory and serve it with the API at <http://127.0.0.1:5173/> |
+| `pnpm typecheck` | Validate contracts, API, web, tools and tests |
+| `pnpm lint` | Run Biome with warnings treated as failures |
+| `pnpm format` and `pnpm format:check` | Write or verify supported TS, TSX, CSS and JSON files |
+| `pnpm test` and `pnpm test:integration` | Run sequential Node tests and loopback process checks |
+| `pnpm build` | Emit contracts, API and static web files under their respective dist directories |
+| `pnpm check` | Run all read-only quality checks, tests and builds in sequence |
+| `pnpm audit` | Query registry advisories separately. Report network failures as unknown |
+
+No dotenv files are read. [The example](../../.env.example) documents the single process setting. Use `API_PORT=5174 pnpm dev` in a POSIX shell if the default port is occupied. Valid ports are decimal 1024–65535. Stop with Ctrl+C. Restart after editing. Refresh in the page repeats diagnostics only. After a build, `node apps/api/dist/main.js` runs just the health API in this installed workspace. Stop the development process first or select a different port.
+
+A local run needs loopback socket access. If denied, run in an authorized local terminal. Never widen the bind address. Keep credentials and participant data out of this prototype. See [Stage 1 decisions](../architecture/decisions/ADR-0004-frontend-and-backend.md) for deployment gaps.

@@ -13,3 +13,11 @@ Official guides reviewed 2026-12-18. No test runner selected or installed by thi
 Use synthetic fixtures for automated load tests. Obtain consent for real participant trials. Increase from 2 to 5, 10, 25, 50 and 100 endpoints on approved infrastructure. Vary TURN-only, blocked UDP, constrained bandwidth, jitter, packet loss, screen shares and simultaneous reconnects. Record versions, codec, region, device mix, traces, run count and failures. Repeat trials and report dispersion. A signaling test cannot establish media capacity. Require the separate [real participant gate](../product/ACCEPTANCE_CRITERIA.md).
 
 For AI measure word and character error by language, attribution errors, language confusion, human translation adequacy and synthesis intelligibility, plus p95 caption delay and memory during a call. For gestures measure missed and false events across lighting and mobility conditions. Use consented evaluation material. Block release on data leakage or consent bypass.
+
+## Stage 1 verification
+
+Use the [root commands](DEVELOPMENT_WORKFLOW.md) with one Node test worker. Contract tests reject wrong fields, types and states. Fastify injection covers both health routes, an in-flight request during drain, security headers, body denial, unsupported methods and fixed errors. Browser-independent tests exercise guarded API detection, loading, abort, timeout, stale and invalid responses. The import check scans literal imports and manifests. It cannot prove isolation against computed imports or hostile code.
+
+Integration launches the development entry point on a temporary loopback port, fetches HTML and JavaScript, rejects source paths, runs the frontend client over real HTTP and checks failed startup, SIGTERM and subsequent connection failure. This suite requires a free local socket. It does not render React.
+
+For a real browser pass, open the development URL and inspect network and console output. Verify same-origin assets and a ready response, Tab to Refresh, press Enter and observe a second request. Check 320 CSS pixel reflow and the focus outline. Stop the process and refresh within the still-open document to check failure. Do not grant media permissions. Record browser version, limitations and resource observations in the stage report. Additional engines and assistive technology remain separate gates.

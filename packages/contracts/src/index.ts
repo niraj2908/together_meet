@@ -1,0 +1,18 @@
+export const health = {
+  live: { status: "live" },
+  ready: { status: "ready" },
+  unavailable: { status: "unavailable" },
+} as const;
+
+type Health = (typeof health)[keyof typeof health];
+
+export function matchesHealth<T extends Health>(value: unknown, expected: T): value is T {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.keys(value).length === 1 &&
+    Object.hasOwn(value, "status") &&
+    "status" in value &&
+    value.status === expected.status
+  );
+}

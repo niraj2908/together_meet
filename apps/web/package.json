@@ -1,0 +1,14 @@
+{
+  "name": "@together/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@together/contracts": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}

@@ -5,7 +5,7 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | Stage | Work and exit evidence |
 | --- | --- |
 | 0 | Requirements, audit, proposals and validation. No application |
-| 1 | After explicit authorization, verify supported runtime patches, pin reviewed tooling, scaffold minimal typed web and API workspaces with local lint, type and smoke checks. Record clean install footprint. No provider provisioning |
+| 1 | [Local foundation verified](../reports/STAGE_01_FOUNDATION.md) · pinned workspace, diagnostics, API, automated checks and install measurements. Human review and hosted CI pending. No provider provisioned |
 | 2 | Identity, room policy, invitations and admission. Demonstrate denial and revocation |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
