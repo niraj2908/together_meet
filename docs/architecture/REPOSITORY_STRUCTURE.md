@@ -18,3 +18,7 @@ Keep raw recordings, candidate data, model weights, local dumps and credentials 
 | `.github/workflows/check.yml` | Read-only CI on main pushes and pull requests targeting main |
 
 Root configuration owns shared strictness and quality tools. Each application owns its runtime dependencies. The package export selects TypeScript for types and the source condition during development and tests. The compiled API uses the default JavaScript export. Build contracts first. Keep generated `dist`, stores and caches ignored.
+
+## Stage 2.0
+
+[Meeting policy](../../apps/api/src/domain/meeting-policy.ts) owns pure server-side checks. Its only consumer is the [Node policy suite](../../tests/meeting-policy.test.ts). Keep persistence, provider SDKs and HTTP parsing outside the domain. These internal snapshots and outcome codes are private to the backend.

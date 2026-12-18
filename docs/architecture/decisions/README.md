@@ -9,3 +9,9 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 
 - [0003 · Workspace and runtime](ADR-0003-workspace-and-runtime.md)
 - [0004 · Frontend and backend](ADR-0004-frontend-and-backend.md)
+
+## Stage 2.0 · proposed, no packages or services adopted
+
+- [0005 · Transactional storage and hosting alternatives](ADR-0005-database-engine.md)
+- [0006 · Database access](ADR-0006-database-access.md)
+- [0007 · Authentication strategy](ADR-0007-authentication-strategy.md)

@@ -1,8 +1,12 @@
 # Engineering progress
 
+## Stage 2.0 · 2026-12-18
+
+Verified the human Stage 1.1 commit `82ba097`. Added backend-only meeting policy, denial tests and an [identity and storage review](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md). PostgreSQL, parameterized pg and a later Better Auth evaluation are recommendations pending maintainer review. The runnable surface remains local diagnostics. No database, authentication or meeting service exists. Stage 2.1 requires separate authorization.
+
 ## Stage 1.1 · 2026-12-18
 
-Reviewed the human Stage 1 commit `4bdb462`. Reproduced a frozen install with an empty store. Added frontend module replacement, scoped API restarts and stricter host, origin and regression checks. Verified Chrome reflow, recovery, content updates, shutdown and production isolation. See [review evidence](docs/reports/STAGE_01_FOUNDATION.md). Hosted CI remains unverified. Stage 1.1 awaits manual commit. Stage 2 remains unauthorized.
+Reviewed the human Stage 1 commit `4bdb462`. Reproduced a frozen install with an empty store. Added frontend module replacement, scoped API restarts and stricter host, origin and regression checks. Verified Chrome reflow, recovery, content updates, shutdown and production isolation. See [review evidence](docs/reports/STAGE_01_FOUNDATION.md). Hosted CI remains unverified. The maintainer subsequently committed Stage 1.1 as `82ba097`.
 
 ## Stage 1 · 2026-12-18
 

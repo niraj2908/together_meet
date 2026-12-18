@@ -6,7 +6,9 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | --- | --- |
 | 0 | Requirements, audit, proposals and validation. No application |
 | 1 | [Local foundation verified](../reports/STAGE_01_FOUNDATION.md) · pinned workspace, diagnostics, API, automated checks and install measurements. Human review and hosted CI pending. No provider provisioned |
-| 2 | Identity, room policy, invitations and admission. Demonstrate denial and revocation |
+| 2.0 | [Identity foundation](../reports/STAGE_02_0_IDENTITY_FOUNDATION.md) · architecture and local policy evidence. No database or authentication service |
+| 2.1 | Proposed next gate, separate authorization required. Review driver and isolated local PostgreSQL setup. Verify migrations, last-seat races, revocation, restore and deletion under real transactions |
+| 2 · remaining gates | Implement and verify accounts, organization identity, device sessions, guests, scheduling, templates, invitations, admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
 | 5 | Multilingual V1 and local effects. Publish per-task evidence and fallbacks before V1 |

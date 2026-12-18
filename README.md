@@ -8,6 +8,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 Stage 1 runs a local diagnostics page and a health API. Meetings, authentication, media encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
 
+[Stage 2.0](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md) adds backend policy tests for meeting limits, admission, roles and reconnection. Run them with `pnpm test`. The [identity model](docs/architecture/IDENTITY_MODEL.md), [meeting lifecycle](docs/architecture/MEETING_LIFECYCLE.md), [authorization matrix](docs/security/AUTHORIZATION_MATRIX.md) and [session design](docs/security/SESSION_SECURITY.md) describe future enforcement. No database, provider setup or credentials are needed.
+
 ## Run locally
 
 Select **Node.js 26.15.1** and **pnpm 11.29.1** in your shell using an existing version manager or the [isolated setup instructions](docs/engineering/DEVELOPMENT_WORKFLOW.md). The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). A fresh checkout needs registry access for the first install. No pre-existing project cache, credentials, containers or paid services are required.

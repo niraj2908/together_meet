@@ -1,5 +1,11 @@
 # Technology evaluation
 
+## Stage 2.0 recommendations
+
+The latest [engine](decisions/ADR-0005-database-engine.md), [access](decisions/ADR-0006-database-access.md) and [authentication](decisions/ADR-0007-authentication-strategy.md) reviews supersede the preliminary preferences below. Prefer a local PostgreSQL trial with parameterized pg queries and evaluate self-hosted Better Auth separately. Hosting, packages and production suitability remain undecided.
+
+## Stage 0 research
+
 Research snapshot dated 2026-12-18. Linked project documentation and vendor pages were consulted. NestJS, CodeMirror and Jitsi use upstream repositories after guide access failed. These are candidates. No dependency was installed or benchmarked. Version-specific compatibility, maintenance health, licensing and plan eligibility remain unverified unless explicitly stated. Apply the [admission checklist](DEPENDENCY_POLICY.md) to every finalist before adoption.
 
 ## Application and data
