@@ -10,6 +10,8 @@ Stage 1 runs a local diagnostics page and a health API. Meetings, authentication
 
 [Stage 2.0](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md) adds backend policy tests for meeting limits, admission, roles and reconnection. Run them with `pnpm test`. The [identity model](docs/architecture/IDENTITY_MODEL.md), [meeting lifecycle](docs/architecture/MEETING_LIFECYCLE.md), [authorization matrix](docs/security/AUTHORIZATION_MATRIX.md) and [session design](docs/security/SESSION_SECURITY.md) describe future enforcement. No database, provider setup or credentials are needed.
 
+[Stage 2.1](docs/reports/STAGE_02_1_DATABASE_FOUNDATION.md) adds a separate [local PostgreSQL trial](docs/engineering/DATABASE_DEVELOPMENT.md). Independent database clients compete for seat 100 using synthetic identities. The trial has no meeting routes and measures no media capacity. Ordinary diagnostics still run with both databases stopped.
+
 ## Run locally
 
 Select **Node.js 26.15.1** and **pnpm 11.29.1** in your shell using an existing version manager or the [isolated setup instructions](docs/engineering/DEVELOPMENT_WORKFLOW.md). The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). A fresh checkout needs registry access for the first install. No pre-existing project cache, credentials, containers or paid services are required.

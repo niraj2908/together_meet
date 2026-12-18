@@ -1,0 +1,61 @@
+# PostgreSQL admission schema
+
+Stage 2.1 exercises a narrow slice of the [identity model](IDENTITY_MODEL.md) on a single primary. Only the test operator creates already-started rooms and synthetic principals. No route can create a meeting. No email, credentials, names, network identifiers or content enter the application tables. UUIDs here are internal references. Public links and proofs of device possession are separate future concerns.
+
+```mermaid
+erDiagram
+    ACCOUNT o|--o{ MEMBER : identifies
+    ROOM ||--|{ MEMBER : contains
+    MEMBER ||--o| ROOM : owns
+    ROOM ||--o{ INVITE : scopes
+    INVITE o|--o| MEMBER : targets
+    MEMBER ||--|{ DEVICE : binds
+    DEVICE ||--o{ MEMBER : approves
+    ROOM ||--o{ REMOVAL : retains
+    ROOM ||--o{ OPERATION : deduplicates
+    ROOM ||--o{ INVALIDATION : fences
+    ROOM {
+        uuid id PK
+        uuid host FK
+        bigint started
+        bigint deadline
+        boolean locked
+    }
+    MEMBER {
+        uuid room PK,FK
+        uuid person PK
+        uuid account FK
+        uuid device FK
+        int revision
+        bigint until_ms
+    }
+    DEVICE {
+        uuid room PK,FK
+        uuid id PK
+        uuid person FK
+        int epoch
+    }
+```
+
+## Invariants and access paths
+
+| Relation | Enforced shape and query |
+| --- | --- |
+| `tm.account` | One UUID primary key per synthetic registered reference. The only durable application data in this trial. Delete restricted while referenced |
+| `tm.room` | Primary key is the serialization point. Generated deadline equals immutable start plus 2,400,000 integer UTC milliseconds. Trigger freezes owner and start, rejects a decreasing observation or a new state after termination. Lock is independent. A deferred composite key requires the matching host and role by commit |
+| `tm.member` | One row per room and person combines the current membership, participant and one optional seat. Unique room and non-null account prevents duplicate registered subjects. Guests and anonymous hosts lack accounts. A partial unique index permits only one host of either kind per room. A role-bearing key supports the owner FK. Room-leading keys serve the small occupancy scan. Waiting rows require separate queue limits before public use |
+| `tm.device` | Synthetic room-bound session, expiry, revision and pairing flag. Composite keys enforce member ownership and primary device binding, including the initial circular insert. The issuer references an existing room device. Epoch and authority checks run under locks. Pairing demonstrates eligibility only |
+| `tm.invite` | Primary key for a room-local approval reference. Additional composite key prevents substituting another person's invite. The reference carries no public capability. Revocation cancels dependent unconnected seats. An established connection requires explicit removal or session revocation |
+| `tm.operation` | Keyed by room, moderator, action and request. Holds the canonical SHA-256 digest and original ticket. A ticket only identifies a reservation. Redemption checks the session and current membership. Never export it |
+| `tm.removal` and `tm.invalidation` | Room-scoped subject and fencing version survive guest removal. The invalidation key includes reason and version to deduplicate explicit cutoff intents. These rows are independent of deleted members. No delivery worker runs |
+| `guard.identity` and `history.versions` | Operator-owned cluster identity and ordered checksum ledger. Recreate these from trusted local setup and reviewed files for disaster recovery |
+
+Checks tie holds to states, issuer, ticket and expiry. [The protocol](TRANSACTION_PROTOCOL.md) enforces valid transitions, authorization, distinct seat count and time under the root lock. A privileged fixture writer could bypass those commands. Application credentials have no direct table access. Multiple devices share one subject. Detecting the same human with a brand-new guest identity remains unresolved.
+
+## Data lifetime
+
+Follow the [data register](../security/DATA_CLASSIFICATION.md). Account UUIDs are sensitive. All other application rows are sensitive live state, including pseudonymous attendance and key history. `tm.sweep` releases expired seats. Touching the room observation also retires stale waiting requests. The migration owner can call `tm.retire` with a bound room UUID to sweep and physically remove terminal non-host members, dependent devices and unused invite references. Rollback restores them together. Never regenerate a removed person's binding from an old request.
+
+Room deletion cascades to live children including tombstones. Only trusted maintenance may purge a whole room after final cutoff. The disposable trial rebuilds and excludes all live rows on recovery. A production scheduler, proof of downstream cutoff, automated purge within the 24-hour target, encrypted backups and independent deletion records remain required. Logical deletion does not erase WAL or old disk pages immediately.
+
+See [access controls](../security/DATABASE_ACCESS_CONTROL.md) and the reviewed migrations for [structure](../../apps/api/migrations/0001_admission.sql), [commands](../../apps/api/migrations/0002_commands.sql) and [expiry and cleanup](../../apps/api/migrations/0003_lifecycle.sql).

@@ -71,6 +71,8 @@ The diagram shows normal paths and explicit blocks. Additionally allow withdrawa
 
 ## Proposed PostgreSQL operation for the last seat
 
+Stage 2.1 implements the active-room subset in the [transaction protocol](TRANSACTION_PROTOCOL.md) and [schema](DATABASE_SCHEMA.md). Fixture creation pre-binds the host. With no media to drain, terminal transitions can finalize directly. Admission, attach, grace, waiting expiry and capacity run on database time. Full scheduling, ownership changes, unlock, handoff, external cutoff, queue quotas and independent transport leases remain design requirements.
+
 Use [Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html) on one primary and one checked-out client. All writers, including lock, invite revocation, cleanup, retries and breakout moves, must share the protocol. Revoke direct mutation privileges outside that path.
 
 1. Validate shape and authenticate before opening the transaction. Acquire any shared quota rows, account and device rows, root meeting rows, child room rows, invitations, then participant and hold rows in that order. Sort keys within each class. Use [FOR UPDATE](https://www.postgresql.org/docs/18/explicit-locking.html) on the existing root meeting before examining seats. A missing parent denies. Avoid locking a count or relying on absence of a row. Global logout can invalidate an account epoch first and queue dependent cutoffs without taking locks in reverse.

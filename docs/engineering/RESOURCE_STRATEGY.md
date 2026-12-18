@@ -10,3 +10,9 @@ The [audit](../reports/STAGE_00_AUDIT.md) shows 8 GiB unified memory and about 2
 ## Stage 1 measurements
 
 On the M1, the root dependency tree and workspace-local pnpm store each reported about 166 MiB. APFS clones can share blocks. Reserve space for tool archives, registry metadata, per-app caches and browser profiles too. Sample `df -k .` before and after installs and `du -sh node_modules .pnpm-store` for directory sizes. The [report](../reports/STAGE_01_FOUNDATION.md) separates wall time, sampled RSS and volume changes. Keep tests sequential and stop the development origin before rerunning resource measurements. No server VM or additional browser binary is required.
+
+## Stage 2.1 database budget
+
+Reserve 15 GiB on the laptop. Require more than 16 GiB before the two-job native build and at least 15.5 GiB before local startup. The [measured trial](../reports/STAGE_02_1_DATABASE_FOUNDATION.md) used 272 MiB for the build tree including the installation. Recheck WAL, storage, memory pressure and swap between runs. Keep only the necessary clusters running. Single-process RSS excludes other backends and cannot estimate peak cluster cost.
+
+The separate CI job uses a disposable public-repository Linux [hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with 14 GB listed disk. Only that hosted workspace uses minimums of 3 GiB before build and 2 GiB for startup. The [runner image manifest](https://raw.githubusercontent.com/actions/runner-images/main/images/ubuntu/Ubuntu2404-Readme.md) lists Flex, Bison and GCC. Verify on hosted execution. No self-hosted or paid runners.

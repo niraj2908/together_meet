@@ -1,6 +1,8 @@
 # ADR 0005 · Transactional storage
 
-**Proposed 2026-12-18 for Niraj Kumar Singh.** Prefer PostgreSQL for the control plane. Leave hosting open. Review used official documentation on this date. No database was installed, run or benchmarked. [18.7](https://www.postgresql.org/support/versioning/) is the reference for a possible local experiment because the project lists [macOS ARM64 packages](https://www.postgresql.org/download/macosx/) for 18. Recheck patches, binary provenance and target host compatibility at authorization.
+**Stage 2.1 · implemented for local evaluation, 2026-12-18.** Use PostgreSQL 18.7 from the checksum-pinned source archive. The [trial](../../reports/STAGE_02_1_DATABASE_FOUNDATION.md) demonstrated real row-lock ordering, atomic DDL, restricted execution and logical restore on ARM64. Native socket-only clusters avoid a new VM or image. Human acceptance, peak measurements, cross-host restore and production placement remain open.
+
+**Stage 2.0 proposal 2026-12-18 for Niraj Kumar Singh.** Prefer PostgreSQL for the control plane. Leave hosting open. Review used official documentation on this date. No database was run during Stage 2.0. [18.7](https://www.postgresql.org/support/versioning/) is the reference for a possible local experiment because the project lists [macOS ARM64 packages](https://www.postgresql.org/download/macosx/) for 18. Recheck patches, binary provenance and target host compatibility at authorization.
 
 ## Decision drivers
 

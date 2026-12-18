@@ -10,7 +10,9 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 - [0003 · Workspace and runtime](ADR-0003-workspace-and-runtime.md)
 - [0004 · Frontend and backend](ADR-0004-frontend-and-backend.md)
 
-## Stage 2.0 · proposed, no packages or services adopted
+## Stage 2.0 proposals and Stage 2.1 local trials
+
+0005 and 0006 are implemented for the local experiment pending human review. 0007 remains proposed.
 
 - [0005 · Transactional storage and hosting alternatives](ADR-0005-database-engine.md)
 - [0006 · Database access](ADR-0006-database-access.md)

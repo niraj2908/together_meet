@@ -21,4 +21,10 @@ Root configuration owns shared strictness and quality tools. Each application ow
 
 ## Stage 2.0
 
-[Meeting policy](../../apps/api/src/domain/meeting-policy.ts) owns pure server-side checks. Its only consumer is the [Node policy suite](../../tests/meeting-policy.test.ts). Keep persistence, provider SDKs and HTTP parsing outside the domain. These internal snapshots and outcome codes are private to the backend.
+[Meeting policy](../../apps/api/src/domain/meeting-policy.ts) owns pure server-side checks. The database trial compares boundary outcomes with this policy alongside the [Node policy suite](../../tests/meeting-policy.test.ts). Keep persistence, provider SDKs and HTTP parsing outside the domain. These internal snapshots and outcome codes are private to the backend.
+
+## Stage 2.1
+
+- `apps/api/src/database` owns validated local configuration, connection lifetime, migration verification and the typed command adapter. Only this backend boundary imports pg. The diagnostics entry point opens no pool.
+- `apps/api/migrations` contains ordered [PostgreSQL schema and commands](DATABASE_SCHEMA.md). `tools/build-postgres.sh`, `tools/cluster.ts` and `tools/database.ts` handle the [local lifecycle](../engineering/DATABASE_DEVELOPMENT.md).
+- `tests/database` owns guarded synthetic fixtures and real transactions, independently of the loopback suite. Never stage `.local-data` or `.cache`.

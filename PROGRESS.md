@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.1 · 2026-12-18
+
+Verified the human Stage 2.0 commit `b75c63f`. Implemented an isolated PostgreSQL 18.7 trial with restricted roles, reviewed SQL, real admission races, revocation, restart and logical restore. See the [evidence and remaining risks](docs/reports/STAGE_02_1_DATABASE_FOUNDATION.md) and [local commands](docs/engineering/DATABASE_DEVELOPMENT.md). Human review and hosted CI pending. Authentication, public traffic and provider enforcement remain outside this stage.
+
 ## Stage 2.0 · 2026-12-18
 
 Verified the human Stage 1.1 commit `82ba097`. Added backend-only meeting policy, denial tests and an [identity and storage review](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md). PostgreSQL, parameterized pg and a later Better Auth evaluation are recommendations pending maintainer review. The runnable surface remains local diagnostics. No database, authentication or meeting service exists. Stage 2.1 requires separate authorization.

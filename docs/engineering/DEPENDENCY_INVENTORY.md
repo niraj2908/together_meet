@@ -1,4 +1,19 @@
-# Stage 1 dependency inventory
+# Dependency inventory
+
+## Stage 2.1 additions · 2026-12-18
+
+The API needs a PostgreSQL wire client with explicit transaction ownership. Node core has no equivalent client. Replacing pg would require a new adapter and rerunning [the same safety tests](TESTING_STRATEGY.md). Registry stable tags, publication history, integrity fields and local manifests were checked before the trial.
+
+| API pin | Registry and maintainer | Review |
+| --- | --- | --- |
+| [pg 8.23.1](https://registry.npmjs.org/pg/8.23.1) | Sep 30, brianc, [node-postgres](https://github.com/brianc/node-postgres). Earlier 8.21.0, 8.22.0, 8.23.0 | MIT. JavaScript driver, five direct dependencies and one optional dependency. 13 unique descendants including shared split2, excluding the peer edge back to pg |
+| [@types/pg 8.23.1](https://registry.npmjs.org/@types/pg/8.23.1) | Aug 17, types, [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg). Earlier 8.20.4, 8.21.0, 8.23.0 | MIT. Development only. Three direct packages and 10 unique descendants including existing Node types. Strict TypeScript 7.0.2 passed |
+
+Counted across the resolved graph including deduplicated edges. The driver depends on pg-connection-string, pg-pool, pg-protocol, pg-types and pgpass. The optional pg-cloudflare package resolved. The optional native peer pg-native is absent. pg-types brings pg-int8, postgres-array, postgres-bytea, postgres-date and postgres-interval with xtend. pgpass reuses split2. Declarations use @types/node, pg-protocol and pg-types. MIT applies to new resolutions except ISC for pg-int8. Keep license and copyright notices for commercial redistribution. No hosted component or recurring fee.
+
+The driver declares Node ≥16. [Upstream](https://node-postgres.com/) lists 18, 20, 22 and 24. The local ARM64 trial provides compatibility evidence for the workspace Node 26.15.1 pin only. The browser output was unchanged. All 144 registry entries include SHA-512 integrity, up 14. Both direct hashes matched registry metadata. No install hooks found in 90 installed package manifests. Lifecycle scripts remain disabled. Frozen installation replayed successfully and `pnpm audit --json` reported zero known advisories. This excludes PostgreSQL itself and cannot detect undisclosed issues. The [source build](DATABASE_DEVELOPMENT.md) is local tooling under the [PostgreSQL License](https://www.postgresql.org/about/licence/).
+
+## Stage 1 baseline
 
 Reviewed 2026-12-18 against registry metadata, installed manifests, the lock and upstream projects. Dates are publication dates of the selected releases in UTC. Counts are unique descendants per direct package from `pnpm list -r --depth Infinity --json`, including peer links where reported. The first number includes optional platforms and the second counts paths installed on macOS ARM64. Counts overlap.
 
@@ -16,7 +31,7 @@ Reviewed 2026-12-18 against registry metadata, installed manifests, the lock and
 
 Both applications consume the private `@together/contracts` workspace link, with no external dependencies. Only React and its renderer enter the web dependency graph from npm directly. Node 26.15.1 and [pnpm 11.29.1](https://github.com/pnpm/pnpm) are separate tool pins. pnpm's Dec 10 MIT package has no install hook. See [ADR 0003](../architecture/decisions/ADR-0003-workspace-and-runtime.md). Stable TypeScript 7.1.1 was absent and 7.1.2 was inside the one-day hold.
 
-## Admission evidence and limits
+### Stage 1 admission evidence and limits
 
 - All nine direct dependencies worked with the selected runtime. React ran in Chrome. The remaining tools and Fastify run locally on Node or native binaries. TypeScript, Biome, Rolldown and Lightning CSS binaries were ARM64. Linux CI and other browser engines remain unverified.
 - No preinstall, install or postinstall commands found across the 76 installed dependency manifests. Scripts remain disabled. All 130 registry resolutions carry SHA-512 integrity. Review optional binaries on their target platforms before release. No content processor, remote font or paid runtime is included. Registry installs and advisory requests disclose package metadata. The frozen replay reused local packages offline.

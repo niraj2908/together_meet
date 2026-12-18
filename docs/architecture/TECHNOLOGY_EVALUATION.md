@@ -2,7 +2,7 @@
 
 ## Stage 2.0 recommendations
 
-The latest [engine](decisions/ADR-0005-database-engine.md), [access](decisions/ADR-0006-database-access.md) and [authentication](decisions/ADR-0007-authentication-strategy.md) reviews supersede the preliminary preferences below. Prefer a local PostgreSQL trial with parameterized pg queries and evaluate self-hosted Better Auth separately. Hosting, packages and production suitability remain undecided.
+The latest [engine](decisions/ADR-0005-database-engine.md), [access](decisions/ADR-0006-database-access.md) and [authentication](decisions/ADR-0007-authentication-strategy.md) reviews supersede the preliminary preferences below. [Stage 2.1](../reports/STAGE_02_1_DATABASE_FOUNDATION.md) exercises native PostgreSQL and parameterized pg locally. Hosting, authentication packages and production suitability remain undecided.
 
 ## Stage 0 research
 
