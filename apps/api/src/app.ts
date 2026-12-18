@@ -1,6 +1,7 @@
 import Fastify, { type FastifyReply } from "fastify";
 import { health } from "@together/contracts";
 import { host } from "./config.ts";
+import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
 
 const headers = {
   "cache-control": "no-store",
@@ -12,7 +13,7 @@ const headers = {
   "permissions-policy": "camera=(), microphone=(), display-capture=(), geolocation=()",
 };
 
-export function createApp() {
+export function createApp(auth?: LocalAuth) {
   const app = Fastify({
     logger: false,
     frameworkErrors(_error, _request, reply: FastifyReply) {
@@ -38,7 +39,7 @@ export function createApp() {
 
   app.addHook("onRequest", async (request, reply) => {
     reply.headers(headers);
-    const authority = `${host}:${request.socket.localPort}`;
+    const authority = `${host}:${request.socket.localPort ?? auth?.port}`;
     const origin = request.headers.origin;
     if (
       (request.socket.localPort && request.headers.host !== authority) ||
@@ -46,9 +47,15 @@ export function createApp() {
     ) {
       return reply.code(403).send({ error: "forbidden" });
     }
+    const acceptsJson =
+      auth &&
+      request.method === "POST" &&
+      ["register", "login", "logout"].some(
+        (name) => request.routeOptions.url === `${prefix}/${name}`,
+      );
     if (
       request.headers["transfer-encoding"] ||
-      Number(request.headers["content-length"] ?? 0) > 0
+      (!acceptsJson && Number(request.headers["content-length"] ?? 0) > 0)
     ) {
       return reply.header("connection", "close").code(413).send({ error: "body_not_allowed" });
     }
@@ -63,6 +70,7 @@ export function createApp() {
     }
     return reply.code(404).send({ error: "not_found" });
   });
+  if (auth) authRoutes(app, auth);
   app.get("/health/live", async () => health.live);
   app.get("/health/ready", async (_request, reply) => {
     if (!ready) return reply.code(503).send(health.unavailable);

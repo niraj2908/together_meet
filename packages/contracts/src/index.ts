@@ -1,3 +1,5 @@
+export * from "./auth.ts";
+
 export const health = {
   live: { status: "live" },
   ready: { status: "ready" },

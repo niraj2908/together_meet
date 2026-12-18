@@ -21,6 +21,7 @@ import {
   type Room,
 } from "./fixtures.ts";
 import { sessionTests } from "./sessions.ts";
+import { authenticationTests, offlineAuth } from "./auth.ts";
 
 test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   assert.equal(
@@ -57,7 +58,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0005_bad.sql",
+        name: "0006_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -209,6 +210,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   );
 
   await sessionTests(t, owner, app);
+  await authenticationTests(t, owner, app);
 
   await t.test("A and B · last seat both orders and duplicate principal", async () => {
     const times: number[] = [];
@@ -534,6 +536,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     await close();
     await assert.rejects(run(cmd), /pool_closed/);
     await stop("test");
+    await offlineAuth();
     assert.ok(q.session);
     const offline = new Database("test");
     try {
@@ -572,6 +575,10 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         "-a",
         "-t",
         "tm.account",
+        "-t",
+        "tm.email_identity",
+        "-t",
+        "tm.password_credential",
         "-d",
         "together_meet_test",
       ]);
@@ -599,6 +606,11 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       await assert.rejects(sql(runtime, "SELECT * FROM tm.account"), /database_42501/);
       assert.equal(await sessions(runtime).lookup(q.session.handle), null);
       assert.equal((await read("SELECT 1 FROM tm.account_session")).length, 0);
+      assert.equal(
+        (await read("SELECT 1 FROM tm.email_identity JOIN tm.password_credential USING(account)"))
+          .length,
+        2,
+      );
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
       for (const row of await read(
         "SELECT (SELECT count(*) FROM tm.member)+(SELECT count(*) FROM tm.device)+(SELECT count(*) FROM tm.room) AS live",

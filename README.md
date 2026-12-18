@@ -6,13 +6,13 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
-Stage 1 runs a local diagnostics page and a health API. Meetings, authentication, media encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
+Together Meet runs local account sign-up, sign-in, diagnostics and a health API. Meetings, media encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
 
 [Stage 2.0](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md) adds backend policy tests for meeting limits, admission, roles and reconnection. Run them with `pnpm test`. The [identity model](docs/architecture/IDENTITY_MODEL.md), [meeting lifecycle](docs/architecture/MEETING_LIFECYCLE.md), [authorization matrix](docs/security/AUTHORIZATION_MATRIX.md) and [session design](docs/security/SESSION_SECURITY.md) describe future enforcement. No database, provider setup or credentials are needed.
 
 [Stage 2.1](docs/reports/STAGE_02_1_DATABASE_FOUNDATION.md) adds a separate [local PostgreSQL trial](docs/engineering/DATABASE_DEVELOPMENT.md). Independent database clients compete for seat 100 using synthetic identities. The trial has no meeting routes and measures no media capacity. Ordinary diagnostics still run with both databases stopped.
 
-[Stage 2.2A](docs/reports/STAGE_02_2A_SESSION_FOUNDATION.md) adds an internal account session store and verifies rotation, expiry and revocation against isolated PostgreSQL. Only tests supply synthetic authenticated identities. There is no sign-in endpoint or browser session yet.
+[Stage 2.2A](docs/reports/STAGE_02_2A_SESSION_FOUNDATION.md) adds an internal account session store and verifies rotation, expiry and revocation against isolated PostgreSQL. [Stage 2.2B](docs/reports/STAGE_02_2B_AUTHENTICATION.md) uses this store for password sign-in. Email ownership is unverified and accounts confer no meeting access.
 
 ## Run locally
 
@@ -26,7 +26,9 @@ pnpm check
 pnpm dev
 ```
 
-Open [the diagnostics page](http://127.0.0.1:5173/). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Web code and styles update without navigating away. React state can reset. API and shared contract TypeScript changes restart the listener automatically. Stop with Ctrl+C.
+Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup). Use disposable local credentials on a trusted machine only. Loopback HTTP cookies are shared across ports. For account operations, first follow [database setup](docs/engineering/DATABASE_DEVELOPMENT.md) through `pnpm db:verify dev` including migration 0005. On later starts run `pnpm db:up dev` before `pnpm dev` and `pnpm db:down dev` after stopping the app. Diagnostics work with PostgreSQL offline.
+
+Open [the diagnostics page](http://127.0.0.1:5173/diagnostics). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Web code and styles update without navigating away. React state can reset. API and shared contract TypeScript changes restart the listener automatically. Stop with Ctrl+C.
 
 Run `pnpm test` for unit and boundary checks, `pnpm test:integration` for loopback checks and `pnpm build` for production output. `pnpm check` runs all three plus type checking, linting and format verification.
 

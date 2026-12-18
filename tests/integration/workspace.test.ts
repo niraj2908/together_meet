@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:net";
-import { request } from "node:http";
-import { createInterface } from "node:readline";
 import { existsSync, readFileSync } from "node:fs";
+import { request } from "node:http";
+import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import test from "node:test";
 import { host } from "../../apps/api/src/config.ts";
 import { connection, type Status } from "../../apps/web/src/connection.ts";
 
 const dev = ["--conditions=source", "tools/watch.ts"];
 
-function rejectedStartup(port: string) {
+function rejectedStartup(port: string, settings: Record<string, string> = {}) {
   const result = spawnSync(process.execPath, dev, {
-    env: { ...process.env, API_PORT: port },
+    env: { ...process.env, API_PORT: port, ...settings },
     timeout: 10000,
     encoding: "utf8",
   });
@@ -26,6 +26,8 @@ function rejectedStartup(port: string) {
 
 test("startup rejects invalid settings before binding", () => {
   rejectedStartup("sensitive");
+  rejectedStartup("5173", { TM_DB_TEST: "sensitive" });
+  rejectedStartup("5173", { NODE_ENV: "production" });
 });
 
 test("development origin serves the client, rejects a second process and releases the port", {

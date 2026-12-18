@@ -142,6 +142,37 @@ function bootstrap(env: Environment) {
   );
 }
 
+// Existing clusters predate the issuer. Provision the login only during
+// explicit migration, outside application startup. No credential on argv.
+export async function ensureIssuer(env: Environment) {
+  await status(env);
+  const path = resolve(directory(env), "issuer");
+  const query = (text: string) =>
+    postgresTool(env, "psql", ["-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1"], text);
+  if (query("SELECT count(*) FROM pg_roles WHERE rolname='tm_issuer'") === "0") {
+    if (!existsSync(path))
+      writeFileSync(path, `${randomBytes(32).toString("hex")}\n`, { flag: "wx", mode: 0o600 });
+    const { connection } = localConfig(env, "issuer");
+    query(`BEGIN;
+      CREATE ROLE tm_issuer LOGIN NOINHERIT CONNECTION LIMIT 3 PASSWORD '${connection.password}';
+      GRANT CONNECT ON DATABASE ${connection.database} TO tm_issuer;
+      GRANT USAGE ON SCHEMA guard TO tm_issuer;
+      GRANT SELECT ON guard.identity TO tm_issuer;
+      COMMIT;`);
+  }
+  const issuer = new Database(env, "issuer");
+  try {
+    await issuer.transaction(async (c) => {
+      const result = await c.query(`SELECT 1 FROM pg_roles WHERE rolname=current_user
+        AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
+        AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=pg_roles.oid)`);
+      if (result.rowCount !== 1) throw new DatabaseError("unsafe_issuer");
+    });
+  } finally {
+    await issuer.close();
+  }
+}
+
 function checkStorage(env: Environment) {
   const host = directory(env);
   localConfig(env, "operator");

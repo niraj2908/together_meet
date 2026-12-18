@@ -62,8 +62,7 @@ function decode(value: unknown) {
   };
 }
 
-// Private issuer boundary. The runtime role cannot call the SQL issuer.
-// Only the synthetic fixture operator supplies a verified principal in this stage.
+// Direct UUID issuance is restricted to synthetic operator fixtures.
 export async function issueSession(c: Connection, account: string) {
   if (!isUuid(account)) throw new DatabaseError("invalid_principal");
   const handle = SessionHandle.create();
@@ -72,6 +71,17 @@ export async function issueSession(c: Connection, account: string) {
     SessionHandle.parameter(handle),
   ]);
   return { handle, info: decode(result.rows[0]?.info) };
+}
+
+// The password issuer must recheck the same verifier under the account lock.
+export async function issuePasswordSession(c: Connection, email: string, expected: Buffer) {
+  const handle = SessionHandle.create();
+  const { rows } = await c.query("SELECT tm.password_session($1,$2,$3) AS info", [
+    email,
+    expected,
+    SessionHandle.parameter(handle),
+  ]);
+  return rows[0]?.info === null ? null : { handle, info: decode(rows[0]?.info) };
 }
 
 type Action =

@@ -1,6 +1,6 @@
 # PostgreSQL admission schema
 
-Stage 2.1 exercises a narrow slice of the [identity model](IDENTITY_MODEL.md) on a single primary. Only the test operator creates already-started rooms and synthetic principals. No route can create a meeting. No email, credentials, names, network identifiers or content enter the application tables. UUIDs here are internal references. Public links and proofs of device possession are separate future concerns.
+Stage 2.1 exercises a narrow slice of the [identity model](IDENTITY_MODEL.md) on a single primary. Only the test operator creates already-started rooms and synthetic principals. No route can create a meeting. Only the separate account tables hold email and password verifier data. No meeting names, network identifiers or content are needed. UUIDs here are internal references. Public links and proofs of device possession are separate future concerns.
 
 ```mermaid
 erDiagram
@@ -45,6 +45,8 @@ erDiagram
 | --- | --- |
 | `tm.account` | Durable UUID reference and monotonically advanced account session epoch. Removing an account requires resolving its room references first |
 | `tm.account_session` | [Migration 0004](../../apps/api/migrations/0004_sessions.sql) adds one UUID per device session, owning account FK, epoch, unique digest and three millisecond timestamps. An account index supports global invalidation. Each registered room device references a session, unique within that room. The binding checks ownership and caps the device lease at the earlier session deadline. Renewal never prolongs room grants |
+| `tm.email_identity` | [Migration 0005](../../apps/api/migrations/0005_password_accounts.sql) reserves a unique canonical email before inserting the account in the same transaction. A deferred account FK prevents orphans. One address per account with creation time and a false verification default |
+| `tm.password_credential` | One restricted verifier per email identity, keyed by account. Profile, salt and verifier length checks, change timestamp. Deleting the account cascades to the address and credential. No plaintext or meeting references |
 | `tm.room` | Primary key is the serialization point. Generated deadline equals immutable start plus 2,400,000 integer UTC milliseconds. Trigger freezes owner and start, rejects a decreasing observation or a new state after termination. Lock is independent. A deferred composite key requires the matching host and role by commit |
 | `tm.member` | One row per room and person combines the current membership, participant and one optional seat. Unique room and non-null account prevents duplicate registered subjects. Guests and anonymous hosts lack accounts. A partial unique index permits only one host of either kind per room. A role-bearing key supports the owner FK. Room-leading keys serve the small occupancy scan. Waiting rows require separate queue limits before public use |
 | `tm.device` | Synthetic room-bound session, expiry, revision and pairing flag. Composite keys enforce member ownership and primary device binding, including the initial circular insert. The issuer references an existing room device. Epoch and authority checks run under locks. Pairing demonstrates eligibility only |

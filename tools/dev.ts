@@ -1,7 +1,8 @@
-import { PassThrough } from "node:stream";
 import { extname } from "node:path";
+import { PassThrough } from "node:stream";
 import { build } from "vite";
 import { createApp } from "../apps/api/src/app.ts";
+import { port } from "../apps/api/src/config.ts";
 import { start } from "../apps/api/src/start.ts";
 
 const contentTypes = new Map([
@@ -11,8 +12,13 @@ const contentTypes = new Map([
 ]);
 
 async function diagnostics() {
+  const trial = process.env.TM_DB_TEST;
+  if (trial !== undefined && trial !== "isolated") throw new Error("invalid_test_selector");
   // Publish one complete build at a time. Never resolve request paths on disk.
-  const app = createApp();
+  const app = createApp({
+    environment: trial === "isolated" ? "test" : "dev",
+    port: port(process.env.API_PORT, 5173),
+  });
   const clients = new Set<PassThrough>();
   const initial = Promise.withResolvers<void>();
   let assets = new Map<string, string | Uint8Array>();
@@ -79,15 +85,17 @@ async function diagnostics() {
     return reply.type("text/event-stream").send(stream);
   });
 
-  app.get("/", async (_request, reply) =>
-    reply
-      .type("text/html; charset=utf-8")
-      .header(
-        "content-security-policy",
-        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-      )
-      .send(assets.get("/index.html")),
-  );
+  for (const path of ["/", "/signup", "/diagnostics"])
+    app.get(path, async (_request, reply) =>
+      reply
+        .type("text/html; charset=utf-8")
+        .header("referrer-policy", "same-origin")
+        .header(
+          "content-security-policy",
+          "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        )
+        .send(assets.get("/index.html")),
+    );
   app.get("/assets/:file", async (request, reply) => {
     const path = request.url.split("?")[0] ?? "";
     const body = assets.get(path);

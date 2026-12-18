@@ -8,8 +8,9 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 1 | [Local foundation verified](../reports/STAGE_01_FOUNDATION.md) · pinned workspace, diagnostics, API, automated checks and install measurements. Human review and hosted CI pending. No provider provisioned |
 | 2.0 | [Identity foundation](../reports/STAGE_02_0_IDENTITY_FOUNDATION.md) · architecture and local policy evidence. No database or authentication service |
 | 2.1 | [Database foundation](../reports/STAGE_02_1_DATABASE_FOUNDATION.md) · local PostgreSQL trial, migrations, least privilege, concurrent reservations, revocation, restart and logical recovery. Human review and hosted CI pending |
-| 2.2A | [Session foundation](../reports/STAGE_02_2A_SESSION_FOUNDATION.md) · internal opaque sessions and revocation with synthetic identities. Identity verification and browser integration require separate authorization |
-| 2 · remaining gates | Implement and verify accounts, organization identity, device sessions, guests, scheduling, templates, invitations, admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
+| 2.2A | [Session foundation](../reports/STAGE_02_2A_SESSION_FOUNDATION.md) · internal opaque sessions and revocation with synthetic identities. Account login follows separately |
+| 2.2B | [Local accounts](../reports/STAGE_02_2B_AUTHENTICATION.md) · password sign-up, sign-in, restoration and logout. No verified email, recovery, federation or meeting grant |
+| 2 · remaining gates | Complete mailbox verification, recovery, organization identity, device management, guests, scheduling, templates, invitations, admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
 | 5 | Multilingual V1 and local effects. Publish per-task evidence and fallbacks before V1 |

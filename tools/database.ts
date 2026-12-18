@@ -1,6 +1,6 @@
 import { DatabaseError } from "../apps/api/src/database/config.ts";
 import { Database } from "../apps/api/src/database/pool.ts";
-import { start, status, stop } from "./cluster.ts";
+import { ensureIssuer, start, status, stop } from "./cluster.ts";
 
 async function main() {
   const [command, env, ...extra] = process.argv.slice(2);
@@ -27,14 +27,16 @@ async function main() {
   }
   if (command !== "migrate" && command !== "verify") throw new DatabaseError("unknown_command");
   const { migrate } = await import("../apps/api/src/database/migrations.ts");
+  if (command === "migrate") await ensureIssuer(env);
   const db = new Database(env, "migration");
   try {
     const count = await migrate(db, command === "verify");
     if (command === "verify") {
-      const runtime = new Database(env);
-      try {
-        await runtime.transaction(async (c) => {
-          const access = await c.query(`SELECT 1 FROM pg_roles WHERE rolname=current_user
+      for (const login of ["runtime", "issuer"] as const) {
+        const runtime = new Database(env, login);
+        try {
+          await runtime.transaction(async (c) => {
+            const access = await c.query(`SELECT 1 FROM pg_roles WHERE rolname=current_user
             AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)
             AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=pg_roles.oid)
             AND NOT has_schema_privilege('tm','CREATE')
@@ -42,14 +44,23 @@ async function main() {
             AND NOT EXISTS (SELECT FROM pg_class WHERE relnamespace='tm'::regnamespace
               AND relkind='r' AND (has_any_column_privilege(oid,'SELECT,INSERT,UPDATE,REFERENCES')
                 OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
-            AND has_function_privilege('tm.command(uuid,uuid,integer,text,uuid,integer,uuid,uuid,bytea)','EXECUTE')
+            AND CASE WHEN current_user='tm_runtime' THEN
+            has_function_privilege('tm.command(uuid,uuid,integer,text,uuid,integer,uuid,uuid,bytea)','EXECUTE')
             AND has_function_privilege('tm.session_action(text,bytea,bytea,uuid)','EXECUTE')
             AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-              AND has_function_privilege(oid,'EXECUTE'))=2`);
-          if (access.rowCount !== 1) throw new DatabaseError("unsafe_runtime_access");
-        });
-      } finally {
-        await runtime.close();
+              AND has_function_privilege(oid,'EXECUTE'))=2
+            ELSE current_user='tm_issuer'
+              AND has_function_privilege('tm.enroll(text,bytea,bytea)','EXECUTE')
+              AND has_function_privilege('tm.password_for(text)','EXECUTE')
+              AND has_function_privilege('tm.password_session(text,bytea,bytea)','EXECUTE')
+              AND has_function_privilege('tm.current_email(bytea)','EXECUTE')
+              AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
+                AND has_function_privilege(oid,'EXECUTE'))=4 END`);
+            if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
+          });
+        } finally {
+          await runtime.close();
+        }
       }
     }
     console.log(env, "verified migrations", count, Math.round(performance.now() - before), "ms");

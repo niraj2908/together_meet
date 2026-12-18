@@ -10,9 +10,9 @@ Keep raw recordings, candidate data, model weights, local dumps and credentials 
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/web/src` | React diagnostics, capability checks and cancellation-aware readiness client. Browser types only |
+| `apps/web/src` | Account screens at `/` and `/signup`, diagnostics at `/diagnostics`, capability checks and cancellation-aware readiness client. Browser types only |
 | `apps/api/src` | Fastify factory, process configuration, lifecycle and API-only entry point. Node types only |
-| `packages/contracts/src` | Closed health payloads and exact runtime matching. Both apps import the package root. No platform dependencies |
+| `packages/contracts/src` | Closed health and authentication payloads and exact runtime matching. Both apps import the package root. No platform dependencies |
 | `tools/watch.ts` and `tools/dev.ts` | Supervise the loopback process and serve watched Vite outputs. The dev-only client in `apps/web/src/hot.ts` consumes asset notifications |
 | `tests` and `tests/integration` | Unit, dependency boundary, network and process verification |
 | `.github/workflows/check.yml` | Read-only CI on main pushes and pull requests targeting main |
@@ -26,5 +26,6 @@ Root configuration owns shared strictness and quality tools. Each application ow
 ## Stage 2.1
 
 - `apps/api/src/database` owns validated local configuration, connection lifetime, migration verification and the typed command adapter. Only this backend boundary imports pg. The diagnostics entry point opens no pool. The [account session service](../../apps/api/src/database/sessions.ts) provides the internal lifecycle and handle parser. [PostgreSQL session tests](../../tests/database/sessions.ts) use the same guarded trial as meeting admission.
+- [Local authentication](../../apps/api/src/auth.ts) is enabled explicitly by the dev runner. [Password operations](../../apps/api/src/database/accounts.ts) reuse the session service under a separate issuer login.
 - `apps/api/migrations` contains ordered [PostgreSQL schema and commands](DATABASE_SCHEMA.md). `tools/build-postgres.sh`, `tools/cluster.ts` and `tools/database.ts` handle the [local lifecycle](../engineering/DATABASE_DEVELOPMENT.md).
 - `tests/database` owns guarded synthetic fixtures and real transactions, independently of the loopback suite. Never stage `.local-data` or `.cache`.

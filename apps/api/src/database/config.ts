@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 export type Environment = "dev" | "test";
-export type Login = "runtime" | "migration" | "operator";
+export type Login = "runtime" | "migration" | "operator" | "issuer";
 export const port = 5432; // Unix socket filename only. TCP is disabled.
 
 export class DatabaseError extends Error {
@@ -37,7 +37,7 @@ export function privatePath(path: string, folder = false) {
 
 export function localConfig(environment: Environment, login: Login) {
   const host = directory(environment);
-  if (!["migration", "runtime", "operator"].includes(login))
+  if (!["migration", "runtime", "operator", "issuer"].includes(login))
     throw new DatabaseError("invalid_role");
   try {
     privatePath(resolve(".local-data"), true);

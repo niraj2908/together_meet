@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.2B · 2026-12-18
+
+Started from `9903ea4`. [Local account authentication](docs/reports/STAGE_02_2B_AUTHENTICATION.md) adds PostgreSQL registration, Argon2id sign-in, session restoration and logout under a restricted issuer. Chrome exercised the UI against the test cluster. Email ownership remains unverified. Production transport, recovery and provider integration remain gated.
+
 ## Stage 2.2A · 2026-12-18
 
 Started from `109a386`. The [session foundation](docs/reports/STAGE_02_2A_SESSION_FOUNDATION.md) binds registered room devices to live account sessions and verifies revocation under contention. Local validation passed. Better Auth remains proposed. No authentication endpoint, provider or additional dependency was added.

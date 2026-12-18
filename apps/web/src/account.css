@@ -1,0 +1,409 @@
+.account {
+  --paper: #fbfaf7;
+  --ink: #132e40;
+  --hint: #526675;
+  --field: #fff;
+  --line: #7d919c;
+  --link: #005f8c;
+  --ocean: #005b86;
+  --focus: #0079a3;
+  --alert: #a12b20;
+  --wash: #e3f3ef;
+  --jade: #126354;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100svh;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+}
+.account[data-dark="true"] {
+  color-scheme: dark;
+  --paper: #182027;
+  --ink: #f3f6f6;
+  --hint: #b6c5cd;
+  --field: #212b34;
+  --line: #728697;
+  --link: #75d2ef;
+  --ocean: #8ddbf3;
+  --focus: #82dcf7;
+  --alert: #ffb4af;
+  --wash: #183939;
+  --jade: #a1e7d6;
+}
+.account * {
+  box-sizing: border-box;
+}
+.account .entry {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  padding: clamp(30px, 4vw, 64px) clamp(30px, 5vw, 85px);
+  min-width: 0;
+}
+.wordmark {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  align-self: start;
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.2;
+  margin-bottom: 50px;
+}
+.account .formArea {
+  margin: 0 auto;
+  width: min(100%, 410px);
+  min-width: 0;
+  grid-row: 2;
+}
+.formArea h1 {
+  font-size: clamp(2.25rem, 3.4vw, 3.25rem);
+  font-weight: 650;
+  letter-spacing: -0.052em;
+  line-height: 1.09;
+  outline: none;
+}
+.formArea .intro,
+.formArea .address {
+  font-size: 1.06rem;
+  line-height: 1.5;
+  color: var(--hint);
+  margin-top: 12px;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+.formArea form {
+  margin-top: 34px;
+}
+.formArea label {
+  display: block;
+  font-size: 0.94rem;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  font-weight: 550;
+  margin-bottom: 9px;
+}
+.inputWrap ~ label {
+  margin-top: 22px;
+}
+.formArea .inputWrap {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-left: 16px;
+  height: 56px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 2px 2px #16394904;
+  color: var(--hint);
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+.inputWrap > svg {
+  flex: none;
+}
+.formArea input {
+  flex: 1;
+  width: 100%;
+  height: 90%;
+  min-width: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+.formArea input::placeholder {
+  color: var(--hint);
+  opacity: 0.93;
+}
+.formArea .inputWrap:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 19%, transparent);
+}
+.formArea .inputWrap:has([aria-invalid="true"]) {
+  border-color: var(--alert);
+}
+.account button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: none;
+  padding: 0;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.18s,
+    transform 0.15s,
+    box-shadow 0.2s;
+}
+.account .reveal {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  background: transparent;
+  color: var(--hint);
+  box-shadow: none;
+  margin-inline-end: 4px;
+}
+.account .reveal:hover {
+  color: var(--ink);
+  background: var(--wash);
+}
+.account .scheme {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  position: absolute;
+  top: 46px;
+  right: 46px;
+  z-index: 2;
+  color: #113649;
+  background: #ffffffbb;
+  border: 1px solid #ffffff80;
+  box-shadow: 0 3px 10px #00496312;
+}
+.account .scheme:hover {
+  background: #fff;
+  transform: translateY(-1px);
+}
+.account[data-dark="true"] .scheme {
+  background: #203a48;
+  color: #fff;
+  border-color: #ffffff3b;
+}
+.account .primary {
+  width: 100%;
+  height: 56px;
+  background: var(--ocean);
+  color: white;
+  font-size: 1.03rem;
+  letter-spacing: -0.01em;
+  margin-top: 28px;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 1px #ffffff3d,
+    0 3px 7px #003c5e14;
+}
+.account .primary:hover {
+  background: color-mix(in srgb, var(--ocean) 88%, black);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 11px #00487026;
+}
+.account[data-dark="true"] .primary {
+  color: #10222f;
+}
+.account button:active {
+  transform: scale(0.985);
+}
+.account :is(button, a):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.account .reveal:focus-visible {
+  outline-offset: -2px;
+}
+.account .primary:disabled {
+  opacity: 0.68;
+  cursor: progress;
+  transform: none;
+}
+.formArea .alternate {
+  margin-top: 19px;
+  text-align: center;
+  font-size: 0.96rem;
+  color: var(--hint);
+}
+.alternate a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--link);
+  font-weight: 600;
+  margin-inline-start: 2px;
+  letter-spacing: -0.01em;
+}
+.alternate a:hover {
+  text-decoration: underline;
+}
+.formArea #guidance,
+.formArea .authError {
+  font-size: 0.89rem;
+  color: var(--hint);
+  margin-top: 9px;
+  line-height: 1.45;
+}
+.formArea .authError {
+  color: var(--alert);
+}
+.confirmation {
+  width: 62px;
+  height: 62px;
+  background: var(--wash);
+  color: var(--jade);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  margin-bottom: 22px;
+}
+.confirmation svg {
+  width: 32px;
+  height: 32px;
+}
+.verification,
+.notice {
+  background: var(--wash);
+  color: var(--jade);
+  font-size: 0.94rem;
+  padding: 18px;
+  border-radius: 12px;
+  margin-top: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.verification svg {
+  flex: none;
+}
+.verification p {
+  margin-top: 5px;
+  color: inherit;
+}
+.account .ocean {
+  position: relative;
+  isolation: isolate;
+  margin: 18px 18px 18px 0;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #addcd9 url("./coast.svg") center center / cover no-repeat;
+}
+.ocean img {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(99%, 84vh);
+  transform: translate(-50%, -50%);
+}
+.account[data-dark="true"] .ocean {
+  background-color: #1f5366;
+  background-blend-mode: multiply;
+}
+.account[data-dark="true"] .ocean img {
+  filter: saturate(0.85) brightness(0.9);
+}
+@media (max-width: 850px) {
+  .account {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .account .ocean {
+    grid-row: 1;
+    height: clamp(146px, 24svh, 270px);
+    margin: 12px 12px 0;
+    border-radius: 20px;
+    background-position: center 61%;
+  }
+  .ocean img {
+    height: 99%;
+    width: auto;
+    top: 49%;
+  }
+  .account .entry {
+    grid-template-rows: auto auto 1fr;
+    position: static;
+    padding: clamp(34px, 8svh, 90px) 7% 26px;
+  }
+  .wordmark {
+    position: absolute;
+    top: 30px;
+    left: 33px;
+    z-index: 1;
+    font-size: 1.18rem;
+    gap: 7px;
+    color: #113649;
+  }
+  .account[data-dark="true"] .wordmark {
+    color: white;
+  }
+  .wordmark img {
+    width: 34px;
+    height: 34px;
+  }
+  .account .scheme {
+    top: 25px;
+    right: 27px;
+  }
+  .formArea form {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 600px) {
+  .account {
+    grid-template-rows: 1fr auto;
+  }
+  .account .entry {
+    grid-template-rows: auto 1fr;
+    position: relative;
+    padding: 24px 6.5% 8px;
+  }
+  .account .ocean {
+    grid-row: 2;
+    height: clamp(120px, 21svh, 190px);
+    margin: 10px 12px 12px;
+    background-position: center 62%;
+  }
+  .account .scheme {
+    top: 20px;
+    right: 6%;
+    background: var(--field);
+    border-color: #60849040;
+  }
+  .account .wordmark {
+    position: static;
+    margin-bottom: clamp(32px, 7vh, 66px);
+    color: var(--ink);
+  }
+  .formArea .intro {
+    font-size: 1rem;
+    margin-top: 9px;
+  }
+  .account .formArea {
+    align-self: center;
+  }
+  .formArea .inputWrap,
+  .account .primary {
+    height: 52px;
+  }
+  .account .primary {
+    margin-top: 22px;
+  }
+  .formArea .alternate {
+    margin-top: 10px;
+    font-size: 0.91rem;
+  }
+  .inputWrap ~ label {
+    margin-top: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account button,
+  .formArea .inputWrap {
+    transition: none;
+  }
+  .account button:hover,
+  .account button:active {
+    transform: none;
+  }
+}

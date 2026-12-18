@@ -1,6 +1,6 @@
 # Identity and room boundaries
 
-Stage 2.0 design for [R1, R2, R6, I1, E1, D1–D3, H1–H2 and T1](../product/FEATURE_MATRIX.md). These are logical records. Stage 2.1 maps a subset into the [trial schema](DATABASE_SCHEMA.md). A room person UUID denotes one known principal across devices. [Stage 2.2A](../reports/STAGE_02_2A_SESSION_FOUNDATION.md) verifies live account session ownership against a separately bound room device. Only tests supply the original identity proof. A new device session inherits no admission or host role. Authentication and public-facing aliases remain future work. The [data register](../security/DATA_CLASSIFICATION.md) gives minimum attributes, readers, writers and deletion deadlines for each.
+Stage 2.0 design for [R1, R2, R6, I1, E1, D1–D3, H1–H2 and T1](../product/FEATURE_MATRIX.md). These are logical records. Stage 2.1 maps a subset into the [trial schema](DATABASE_SCHEMA.md). A room person UUID denotes one known principal across devices. [Stage 2.2A](../reports/STAGE_02_2A_SESSION_FOUNDATION.md) verifies live account session ownership against a separately bound room device. [Local sign-in](../reports/STAGE_02_2B_AUTHENTICATION.md) proves knowledge of a password. An unverified address cannot prove mailbox control or authorize linking. A new device session inherits no admission or host role. Federation and public-facing aliases remain future work. The [data register](../security/DATA_CLASSIFICATION.md) gives minimum attributes, readers, writers and deletion deadlines for each.
 
 ## Relationships
 

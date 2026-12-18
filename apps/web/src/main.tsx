@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { watchAssets } from "./hot.ts";
 import { capabilities } from "./capabilities.ts";
 import { connection, type Status } from "./connection.ts";
+import { Account } from "./account.tsx";
 
 const messages = {
   checking: ["Checking backend…", "Waiting for the local readiness response."],
@@ -126,6 +127,8 @@ function Diagnostics() {
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 const app = createRoot(root);
-app.render(<Diagnostics />);
+const diagnostics = location.pathname === "/diagnostics";
+if (diagnostics) document.title = "System diagnostics · Together Meet";
+app.render(diagnostics ? <Diagnostics /> : <Account />);
 
 if (import.meta.env.TOGETHER_WATCH === true) watchAssets(() => app.unmount());

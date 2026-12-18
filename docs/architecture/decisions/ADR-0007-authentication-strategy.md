@@ -30,6 +30,10 @@ The smaller [@fastify/session 11.2.2](https://raw.githubusercontent.com/fastify/
 
 Use only the [internal store](../../security/SESSION_SECURITY.md) for the current backend experiment. Fingerprint high-entropy opaque handles with platform primitives. Defer the HTTP session library, identity verification and account linking until those gates pass.
 
+## Stage 2.2B · 2026-12-18
+
+**Still proposed.** The local [password flow](../../reports/STAGE_02_2B_AUTHENTICATION.md) uses native asynchronous Node Argon2id and the existing PostgreSQL session lifecycle. A separate issuer rechecks credentials under lock. This keeps the migration and revocation contract intact without a new framework dependency. Local HTTP exercises explicit routes and synchronizer tokens. The HTTPS, framework adapter and provider migration gates below remain open.
+
 ## Selection gates and costs
 
 1. Require the [session tests](../../security/SESSION_SECURITY.md), no unapproved network traffic and no bearer values in stored session rows, logs or device listings. Better Auth documents a token field and token-based revocation. Prove supported digest storage or an equivalent reviewed isolation mechanism, opaque device handles and immediate revocation before adoption. Do not fork cryptography. Reject the integration on failure.
