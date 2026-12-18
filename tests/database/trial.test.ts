@@ -6,9 +6,21 @@ import { DatabaseError, directory } from "../../apps/api/src/database/config.ts"
 import { type Command, execute, meetingCommand } from "../../apps/api/src/database/meetings.ts";
 import { fingerprint, migrate, migrations } from "../../apps/api/src/database/migrations.ts";
 import { Database } from "../../apps/api/src/database/pool.ts";
+import { issueSession, sessions } from "../../apps/api/src/database/sessions.ts";
 import { capacityEligibility, meetingDuration } from "../../apps/api/src/domain/meeting-policy.ts";
 import { postgresTool, start, status, stop } from "../../tools/cluster.ts";
-import { blocked, context, count, reserve, reset, seed, sql, type Room } from "./fixtures.ts";
+import {
+  bindCoHost,
+  blocked,
+  context,
+  count,
+  reserve,
+  reset,
+  seed,
+  sql,
+  type Room,
+} from "./fixtures.ts";
+import { sessionTests } from "./sessions.ts";
 
 test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   assert.equal(
@@ -45,7 +57,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0004_bad.sql",
+        name: "0005_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -77,9 +89,19 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       await assert.rejects(migrate(migrator, true), /schema_drift/);
       await reset(owner);
       await migrate(migrator, false, migrations().slice(0, 2));
-      const old = await seed(owner);
+      const old = await seed(owner, 1, 2400000, true);
       await migrate(migrator);
       assert.equal(await migrator.transaction(fingerprint), first);
+      assert.equal((await run(reserve(old))).code, "denied");
+      old.session = await owner.transaction(async (c) => {
+        const current = await issueSession(c, old.account);
+        await c.query("UPDATE tm.device SET account_session=$1 WHERE room=$2 AND id=$3", [
+          current.info.device,
+          old.room,
+          old.host.device,
+        ]);
+        return current;
+      });
       assert.equal((await run(reserve(old))).code, "stale");
       assert.equal(await count(owner, old), 1);
       await reset(owner);
@@ -156,8 +178,13 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         { action: "unknown" },
       ])
         assert.throws(() => run(Object.assign({}, cmd, change)), /invalid_command/);
-      assert.equal((await run({ ...cmd, device: q.a.device })).code, "denied");
-      assert.equal((await run({ ...cmd, epoch: 2 })).code, "denied");
+      assert.throws(() => run({ ...cmd, device: q.a.device }), /invalid_command/);
+      assert.throws(() => run({ ...cmd, epoch: 2 }), /invalid_command/);
+      assert.equal(
+        (await run({ ...reserve({ ...q, session: null }), device: q.a.device })).code,
+        "denied",
+      );
+      assert.equal((await run({ ...reserve({ ...q, session: null }), epoch: 2 })).code, "denied");
       assert.equal((await run({ ...cmd, room: (await seed(owner)).room })).code, "denied");
       await inspect("UPDATE tm.room SET observed=tm.now_ms()+60000 WHERE id=$1", [q.room]);
       assert.equal((await run(cmd)).code, "clock_error");
@@ -180,6 +207,8 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       );
     },
   );
+
+  await sessionTests(t, owner, app);
 
   await t.test("A and B · last seat both orders and duplicate principal", async () => {
     const times: number[] = [];
@@ -415,13 +444,9 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     assert.equal(await windows(q.a.id), 60000);
     assert.equal((await run({ ...context(q, q.a, q.a, 3), action: "resume" })).code, "ok");
     const room = await seed(owner);
-    await inspect("INSERT INTO tm.account VALUES ($1)", [room.b.id]);
-    await inspect(
-      "UPDATE tm.member SET state='connected',role='coHost',account=person WHERE room=$1 AND person=$2",
-      [room.room, room.b.id],
-    );
+    const coHost = await bindCoHost(owner, room);
+    const approval = { ...reserve(room), session: coHost.handle };
     assert.equal((await run({ ...context(room), action: "disconnect" })).code, "ok");
-    const approval = { ...reserve(room), device: room.b.device };
     assert.equal((await run(approval)).code, "host_absent");
     assert.equal(
       (await run({ ...context(room, room.host, room.host, 2), action: "resume" })).code,
@@ -509,6 +534,14 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     await close();
     await assert.rejects(run(cmd), /pool_closed/);
     await stop("test");
+    assert.ok(q.session);
+    const offline = new Database("test");
+    try {
+      await assert.rejects(sessions(offline).lookup(q.session.handle), /database_unavailable/);
+      assert.equal(offline.busy, 0);
+    } finally {
+      await offline.close();
+    }
     const time = performance.now();
     await start("test");
     t.diagnostic(`K · restart ms ${(performance.now() - time).toFixed(2)}`);
@@ -524,6 +557,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       assert.equal((await read("SELECT * FROM tm.removal WHERE room=$1", [q.room])).length, 1);
       assert.equal((await read("SELECT * FROM tm.invalidation WHERE room=$1", [q.room])).length, 2);
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
+      assert.ok(await sessions(runtime).lookup(q.session.handle));
       assert.equal(
         (await meetingCommand(runtime, { ...context(q, q.b), action: "revoke" })).code,
         "denied",
@@ -563,6 +597,8 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       await migrate(migration, true);
       assert.equal(await migration.transaction(fingerprint), before);
       await assert.rejects(sql(runtime, "SELECT * FROM tm.account"), /database_42501/);
+      assert.equal(await sessions(runtime).lookup(q.session.handle), null);
+      assert.equal((await read("SELECT 1 FROM tm.account_session")).length, 0);
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
       for (const row of await read(
         "SELECT (SELECT count(*) FROM tm.member)+(SELECT count(*) FROM tm.device)+(SELECT count(*) FROM tm.room) AS live",

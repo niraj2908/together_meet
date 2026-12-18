@@ -1,6 +1,16 @@
 # Sessions, invitations and request boundaries
 
-Stage 2.0 design only. No sign-in, session, invitation or media route exists. Windows below are proposed ceilings for usability and abuse tests. The [authentication ADR](../architecture/decisions/ADR-0007-authentication-strategy.md) sets the framework acceptance gates.
+Stage 2.2A implements the account store with synthetic principals. Sign-in, guest issuance, cookies, invitations and media remain design requirements. See the [authentication gates](../architecture/decisions/ADR-0007-authentication-strategy.md).
+
+## Implemented account store
+
+The [backend](../../apps/api/src/database/sessions.ts) generates 32 random bytes through [Node crypto](https://nodejs.org/api/crypto.html). A future adapter can parse only canonical unpadded base64url. The handle has no enumerable secret fields. Pass its private bytes only as bound binary parameters over the private socket. PostgreSQL stores a unique [SHA-256](https://www.postgresql.org/docs/18/functions-binarystring.html) digest. This applies to uniformly random session material only. Never log the parameters or serialize an issuance result to a public response.
+
+Every lookup reads current state, checks the account epoch and rejects clock rollback. Lookup records observed time without extending idle expiry. Explicit renewal after meaningful authenticated activity rotates the handle in one transaction, retains the device ID and leaves both absolute lifetime and proof age fixed. At equality the limits below have elapsed. A deferred check rejects rotation that crosses the old deadline before commit. Do not retry an uncertain rotation. Require fresh authentication.
+
+Self-logout can invalidate only the resolved device. Repeated logout finds no current handle. Revoking a different device requires ownership and fresh proof. Global revocation advances the account epoch. Revocation clears affected digests, fences bound room devices, writes invalidations and sweeps dependent holds in the same transaction. No identity travels in pooled connection settings. An unavailable store fails closed. An absent or stale credential cannot establish authority.
+
+Expired credentials are rejected immediately. Session service access retires observed expired digests. Unreferenced revoked rows are removed during invalidation. A scheduled purge for untouched expirations and retained cutoff references remains required. Live sessions stay outside recovery exports.
 
 ## Credentials and renewal
 

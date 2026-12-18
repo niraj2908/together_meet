@@ -25,6 +25,6 @@ Root configuration owns shared strictness and quality tools. Each application ow
 
 ## Stage 2.1
 
-- `apps/api/src/database` owns validated local configuration, connection lifetime, migration verification and the typed command adapter. Only this backend boundary imports pg. The diagnostics entry point opens no pool.
+- `apps/api/src/database` owns validated local configuration, connection lifetime, migration verification and the typed command adapter. Only this backend boundary imports pg. The diagnostics entry point opens no pool. The [account session service](../../apps/api/src/database/sessions.ts) provides the internal lifecycle and handle parser. [PostgreSQL session tests](../../tests/database/sessions.ts) use the same guarded trial as meeting admission.
 - `apps/api/migrations` contains ordered [PostgreSQL schema and commands](DATABASE_SCHEMA.md). `tools/build-postgres.sh`, `tools/cluster.ts` and `tools/database.ts` handle the [local lifecycle](../engineering/DATABASE_DEVELOPMENT.md).
 - `tests/database` owns guarded synthetic fixtures and real transactions, independently of the loopback suite. Never stage `.local-data` or `.cache`.

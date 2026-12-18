@@ -1,6 +1,8 @@
 # Admission on one PostgreSQL primary
 
-The [repository](../../apps/api/src/database/meetings.ts) accepts a closed server command with validated UUIDs and positive revisions. Its caller must already know which device and identity are authenticated. Stage 2.1 supplies these only in fixtures. Never forward a client-supplied device, revision or role as proof. Validate the returned decision and safe integer timestamps before allowing commit.
+The [repository](../../apps/api/src/database/meetings.ts) accepts closed server commands. Stage 2.2A requires a current handle for a registered actor. The database takes a shared account lock, rereads the session, resolves exactly one explicitly bound room device and derives its epoch. Mixing handle and device fields is denied. The original device path remains restricted to synthetic guest and anonymous principals.
+
+Session mutations serialize on the account before locking session rows. Revocation locks affected devices by room and ID, then room roots by ID, advances device epochs and runs the same sweep. Renewal and revocation recheck after waiting. Logout already in flight against a previously valid handle follows the same device through rotation. Later stale replays cannot resolve it. No automatic admission follows creation or renewal.
 
 ```mermaid
 sequenceDiagram

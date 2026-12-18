@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.2A · 2026-12-18
+
+Started from `109a386`. The [session foundation](docs/reports/STAGE_02_2A_SESSION_FOUNDATION.md) binds registered room devices to live account sessions and verifies revocation under contention. Local validation passed. Better Auth remains proposed. No authentication endpoint, provider or additional dependency was added.
+
 ## Stage 2.1 · 2026-12-18
 
 Verified the human Stage 2.0 commit `b75c63f`. Implemented an isolated PostgreSQL 18.7 trial with restricted roles, reviewed SQL, real admission races, revocation, restart and logical restore. See the [evidence and remaining risks](docs/reports/STAGE_02_1_DATABASE_FOUNDATION.md) and [local commands](docs/engineering/DATABASE_DEVELOPMENT.md). Human review and hosted CI pending. Authentication, public traffic and provider enforcement remain outside this stage.

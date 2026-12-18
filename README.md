@@ -12,6 +12,8 @@ Stage 1 runs a local diagnostics page and a health API. Meetings, authentication
 
 [Stage 2.1](docs/reports/STAGE_02_1_DATABASE_FOUNDATION.md) adds a separate [local PostgreSQL trial](docs/engineering/DATABASE_DEVELOPMENT.md). Independent database clients compete for seat 100 using synthetic identities. The trial has no meeting routes and measures no media capacity. Ordinary diagnostics still run with both databases stopped.
 
+[Stage 2.2A](docs/reports/STAGE_02_2A_SESSION_FOUNDATION.md) adds an internal account session store and verifies rotation, expiry and revocation against isolated PostgreSQL. Only tests supply synthetic authenticated identities. There is no sign-in endpoint or browser session yet.
+
 ## Run locally
 
 Select **Node.js 26.15.1** and **pnpm 11.29.1** in your shell using an existing version manager or the [isolated setup instructions](docs/engineering/DEVELOPMENT_WORKFLOW.md). The pins live in [.nvmrc](.nvmrc) and [package.json](package.json). A fresh checkout needs registry access for the first install. No pre-existing project cache, credentials, containers or paid services are required.

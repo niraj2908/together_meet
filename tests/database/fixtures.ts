@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseError } from "../../apps/api/src/database/config.ts";
 import { execute, type Command } from "../../apps/api/src/database/meetings.ts";
 import type { Connection, Database } from "../../apps/api/src/database/pool.ts";
+import { issueSession } from "../../apps/api/src/database/sessions.ts";
 
 export function sql(db: Database, text: string, values: unknown[] = []) {
   return db.transaction(async (c) => (await c.query(text, values)).rows);
@@ -28,7 +29,7 @@ function person() {
 }
 export type Room = Awaited<ReturnType<typeof seed>>;
 
-export async function seed(db: Database, seats = 1, remaining = 2400000) {
+export async function seed(db: Database, seats = 1, remaining = 2400000, legacy = false) {
   const room = randomUUID();
   const host = person(),
     a = person(),
@@ -36,6 +37,7 @@ export async function seed(db: Database, seats = 1, remaining = 2400000) {
   const account = randomUUID();
   return db.transaction(async (c) => {
     await c.query("INSERT INTO tm.account VALUES ($1)", [account]);
+    const session = legacy ? null : await issueSession(c, account);
     const created = await c.query(
       `INSERT INTO tm.room(id,host,host_role,started)
       VALUES($1,$2,'host',tm.now_ms()-2400000+$3::integer) RETURNING deadline`,
@@ -64,17 +66,47 @@ export async function seed(db: Database, seats = 1, remaining = 2400000) {
         [room, guest.id, guest.device, guest.invite],
       );
     }
-    await c.query(
-      `INSERT INTO tm.device(room,id,person,expires)
+    if (!session) {
+      await c.query(
+        `INSERT INTO tm.device(room,id,person,expires)
       SELECT room,device,person,tm.now_ms()+3600000 FROM tm.member WHERE room=$1`,
-      [room],
+        [room],
+      );
+    } else {
+      await c.query(
+        `INSERT INTO tm.device(room,id,person,expires,account_session)
+        SELECT room,device,person,tm.now_ms()+3600000,CASE WHEN role='host' THEN $2::uuid END
+        FROM tm.member WHERE room=$1`,
+        [room, session.info.device],
+      );
+    }
+    return { room, host, account, session, a, b, deadline: Number(created.rows[0].deadline) };
+  });
+}
+
+export function bindCoHost(owner: Database, room: Room) {
+  return owner.transaction(async (c) => {
+    await c.query("INSERT INTO tm.account(id) VALUES ($1)", [room.b.id]);
+    await c.query(
+      "UPDATE tm.member SET state='connected',role='coHost',account=person WHERE room=$1 AND person=$2",
+      [room.room, room.b.id],
     );
-    return { room, host, account, a, b, deadline: Number(created.rows[0].deadline) };
+    const session = await issueSession(c, room.b.id);
+    await c.query("UPDATE tm.device SET account_session=$1 WHERE room=$2 AND id=$3", [
+      session.info.device,
+      room.room,
+      room.b.device,
+    ]);
+    return session;
   });
 }
 
 export function context(q: Room, person = q.host, subject = person, revision = 1) {
-  return { room: q.room, device: person.device, epoch: 1, subject: subject.id, revision };
+  const actor =
+    person === q.host && q.session
+      ? { session: q.session.handle }
+      : { device: person.device, epoch: 1 };
+  return { room: q.room, ...actor, subject: subject.id, revision };
 }
 export function reserve(q: Room, p = q.a) {
   return {
@@ -99,11 +131,22 @@ export async function count(db: Database, q: Room) {
 
 // Hold a real transaction after its write. Do not release it until PostgreSQL
 // reports that the other backend is actually waiting on this one.
-export async function blocked<T>(
+export function blocked<T>(
   observer: Database,
   app: Database,
   first: (c: Connection) => Promise<T>,
   second: Command,
+  rollback = false,
+  until?: number,
+) {
+  return contend(observer, app, first, (c) => execute(c, second), rollback, until);
+}
+
+export async function contend<T, U>(
+  observer: Database,
+  app: Database,
+  first: (c: Connection) => Promise<T>,
+  second: (c: Connection) => Promise<U>,
   rollback = false,
   until?: number,
 ) {
@@ -124,7 +167,7 @@ export async function blocked<T>(
   const two = app.transaction(async (c) => {
     const pid = await c.query("SELECT pg_backend_pid() AS pid");
     waiting.resolve(pid.rows[0].pid);
-    return execute(c, second);
+    return second(c);
   });
   two.catch(waiting.reject);
   try {

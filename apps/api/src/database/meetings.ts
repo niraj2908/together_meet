@@ -1,14 +1,13 @@
 import { DatabaseError } from "./config.ts";
 import type { Connection, Database } from "./pool.ts";
+import { isUuid as uuid, SessionHandle } from "./sessions.ts";
 
 // Private authentication references resolved by the server, never wire payloads.
 type Context = {
   room: string;
-  device: string;
-  epoch: number;
   subject: string;
   revision: number;
-};
+} & ({ session: SessionHandle } | { device: string; epoch: number });
 export type Command = Context &
   (
     | { action: "reserve"; reference: string; request: string }
@@ -32,10 +31,6 @@ type Decision =
         | "capacity_full";
     };
 
-function uuid(x: unknown): x is string {
-  return typeof x === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
-}
-
 function revision(n: number) {
   return Number.isInteger(n) && n > 0 && n <= 2147483647;
 }
@@ -43,7 +38,14 @@ function revision(n: number) {
 function validate(input: Command) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new DatabaseError("invalid_command");
-  const keys = ["room", "device", "subject", "epoch", "revision", "action"];
+  const keys = ["room", "subject", "revision", "action"];
+  if ("session" in input) {
+    if (!(input.session instanceof SessionHandle)) throw new DatabaseError("invalid_command");
+    keys.push("session");
+  } else {
+    if (!uuid(input.device) || !revision(input.epoch)) throw new DatabaseError("invalid_command");
+    keys.push("device", "epoch");
+  }
   switch (input.action) {
     case "reserve":
       if (!uuid(input.request)) throw new DatabaseError("invalid_command");
@@ -69,9 +71,7 @@ function validate(input: Command) {
   }
   if (
     !uuid(input.room) ||
-    !uuid(input.device) ||
     !uuid(input.subject) ||
-    !revision(input.epoch) ||
     !revision(input.revision) ||
     Object.keys(input).length !== keys.length ||
     !keys.every((k) => Object.hasOwn(input, k))
@@ -113,15 +113,16 @@ function decode(value: unknown): Decision {
 
 export async function execute(c: Connection, input: Command) {
   validate(input);
-  const { rows } = await c.query("SELECT tm.command($1,$2,$3,$4,$5,$6,$7,$8) AS decision", [
+  const { rows } = await c.query("SELECT tm.command($1,$2,$3,$4,$5,$6,$7,$8,$9) AS decision", [
     input.room,
-    input.device,
-    input.epoch,
+    "session" in input ? null : input.device,
+    "session" in input ? null : input.epoch,
     input.action,
     input.subject,
     input.revision,
     Object.hasOwn(input, "reference") && "reference" in input ? input.reference : null,
     Object.hasOwn(input, "request") && "request" in input ? input.request : null,
+    "session" in input ? SessionHandle.parameter(input.session) : null,
   ]);
   if (rows.length !== 1) throw new DatabaseError("invalid_decision");
   return decode(rows[0].decision);
