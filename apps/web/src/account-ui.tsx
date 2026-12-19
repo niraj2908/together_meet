@@ -1,3 +1,5 @@
+import { useState, type Ref } from "react";
+import { passwordHint } from "./presentation.ts";
 import {
   isAuthResult,
   type AuthFailure,
@@ -22,6 +24,12 @@ export const errors: Record<AuthFailure, string> = {
 };
 
 const paths = {
+  shield: "M12 2 21 5.5v6C21 16 17 20 12 22 7 20 3 16 3 11.5v-6Z M8.5 12l2.5 2.5 4.8-5",
+  user: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1c0-7 16-7 16 0v1Z",
+  browser: "M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3ZM2 10h20M5.5 7h.1M9 7h.1",
+  refresh: "M20 10a8 8 0 1 0-1.1 6M20 5v5h-5",
+  warning: "M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18ZM12 8v5m0 3v.1",
+  down: "m6 9 6 6 6-6",
   sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
   moon: "M20.8 14.3A9.1 9.1 0 0 1 9.7 3.2a9.2 9.2 0 1 0 11.1 11.1Z",
   mail: "M5 4.5h14q2.5 0 2.5 2.5v10q0 2.5-2.5 2.5H5q-2.5 0-2.5-2.5V7q0-2.5 2.5-2.5Zm-2 2L12 13l9-6.5",
@@ -41,10 +49,17 @@ export function Icon({ name }: { name: keyof typeof paths }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.7"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {name === "mail" ||
+      name === "lock" ||
+      name === "shield" ||
+      name === "browser" ||
+      name === "user" ? (
+        <path d={paths[name]} fill="currentColor" fillOpacity=".1" stroke="none" />
+      ) : null}
       <path d={paths[name]} />
     </svg>
   );
@@ -79,10 +94,10 @@ export async function call(
 export function routeUnavailable() {
   return {
     default: () => (
-      <main className="account" role="alert">
+      <main className="account loadFailure">
         <div className="entry">
           <div className="formArea">
-            <p>This view couldn’t load. Check your connection and try again.</p>
+            <p role="alert">This view couldn’t load. Check your connection and try again.</p>
             <button type="button" className="primary" onClick={() => location.reload()}>
               Reload page
             </button>
@@ -91,4 +106,110 @@ export function routeUnavailable() {
       </main>
     ),
   };
+}
+
+export function BrandBar({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  return (
+    <div className="brandBar">
+      <div className="wordmark">
+        <img src={new URL("./mark.svg", import.meta.url).href} width="42" height="42" alt="" />
+        Together Meet
+      </div>
+      <button
+        type="button"
+        className="scheme"
+        aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+        onClick={toggle}
+      >
+        <Icon key={String(dark)} name={dark ? "sun" : "moon"} />
+      </button>
+    </div>
+  );
+}
+
+export function Feedback({ message, id }: { message: string; id?: string }) {
+  return message ? (
+    <p role="alert" id={id} className="authError">
+      <Icon name="warning" />
+      {message}
+    </p>
+  ) : null;
+}
+
+export function PasswordField({
+  name,
+  label,
+  problem,
+  guide = false,
+  inputRef,
+  placeholder,
+}: {
+  name: string;
+  label: string;
+  problem: string;
+  guide?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  placeholder?: string;
+}) {
+  const [shown, setShown] = useState(false);
+  const [hint, setHint] = useState(() => passwordHint(""));
+  const met = hint === null;
+  const help = `${name}-help`;
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      <div className="inputWrap">
+        <Icon name="lock" />
+        <input
+          ref={inputRef}
+          required
+          type={shown ? "text" : "password"}
+          id={name}
+          name={name}
+          autoComplete={guide || name === "confirmation" ? "new-password" : "current-password"}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          placeholder={placeholder}
+          aria-invalid={!!problem}
+          aria-describedby={guide || problem ? help : undefined}
+          onInput={guide ? (e) => setHint(passwordHint(e.currentTarget.value)) : undefined}
+        />
+        <button
+          className="reveal"
+          type="button"
+          aria-label={
+            (shown ? "Hide " : "Show ") +
+            (name === "confirmation" ? "password confirmation" : label.toLowerCase())
+          }
+          onClick={() => setShown(!shown)}
+        >
+          <Icon key={String(shown)} name={shown ? "hide" : "eye"} />
+        </button>
+      </div>
+      {guide && (
+        <span className="srOnly" role="status">
+          {met && !problem ? "Password meets the requirements." : ""}
+        </span>
+      )}
+      <div id={help} className="help" data-guide={guide}>
+        {problem ? (
+          <Feedback message={problem} />
+        ) : (
+          guide && (
+            <p className="guidance" data-met={met}>
+              {met ? (
+                <>
+                  <Icon name="check" />
+                  Password meets the requirements.
+                </>
+              ) : (
+                hint
+              )}
+            </p>
+          )
+        )}
+      </div>
+    </div>
+  );
 }

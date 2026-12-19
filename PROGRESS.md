@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.2C-2 · 2026-12-19
+
+[Authentication and settings design](docs/reports/STAGE_02_2C_2_DESIGN_SYSTEM.md) builds on `a52767e` with shared controls, local password feedback, responsive artwork and expandable session times. The [design system](docs/design/DESIGN_SYSTEM.md) documents the tokens and interaction rules. Local checks passed with 41 unit, two loopback and 28 isolated PostgreSQL tests. Chrome evidence awaits human visual review. Authentication, session lifetime and database policies are unchanged.
+
 ## Stage 2.2C-1R · 2026-12-19
 
 [Resource review](docs/reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md) replaces the blanket disk reserve with operation budgets, measures allocation, bounds development updates and defers diagnostics and settings JavaScript. Migration 0006 and restricted grants verified on isolated PostgreSQL and development. On-disk `pnpm check`, the database suite, Chrome flows and audit passed locally. [Adaptive client plans](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md) still require physical-device and infrastructure trials.

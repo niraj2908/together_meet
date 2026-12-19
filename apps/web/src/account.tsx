@@ -1,6 +1,15 @@
 import { lazy, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { canonicalEmail, passwordProblem, type AuthState } from "@together/contracts";
-import { call, errors, Icon, routeUnavailable, type Action } from "./account-ui.tsx";
+import {
+  BrandBar,
+  call,
+  errors,
+  Feedback,
+  Icon,
+  PasswordField,
+  routeUnavailable,
+  type Action,
+} from "./account-ui.tsx";
 import { flushSync } from "react-dom";
 
 const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
@@ -11,7 +20,6 @@ export function Account() {
   const [settings, setSettings] = useState(location.pathname === "/security");
   const [session, setSession] = useState<AuthState | null>(null);
   const [busy, setBusy] = useState<Action | null>("session");
-  const [shown, setShown] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [notice, setNotice] = useState("");
   const [field, setField] = useState("");
@@ -66,7 +74,6 @@ export function Account() {
       }
       if (result.state === "sessions" || result.state === "updated") throw new Error();
       if (password.current) password.current.value = "";
-      setShown(false);
       if (result.state === "registered") {
         history.replaceState(null, "", "/");
         setSignup(false);
@@ -91,7 +98,9 @@ export function Account() {
     } catch {
       if (current.current === controller) {
         if (action === "session" || action === "logout") setSession(null);
-        showError(errors.unavailable);
+        showError(
+          navigator.onLine ? errors.unavailable : "You’re offline. Reconnect and try again.",
+        );
       }
     } finally {
       clearTimeout(timeout);
@@ -178,6 +187,7 @@ export function Account() {
             focusTitle();
           } else {
             void run("session").then(() => {
+              focusTitle();
               if (message) setNotice(message);
             });
           }
@@ -185,49 +195,48 @@ export function Account() {
       />
     );
   }
-  const message = feedback && (
-    <p className="authError" id="auth-error" role="alert">
-      {feedback}
-    </p>
-  );
+  const pending = busy === "login" || busy === "register";
   return (
     <div className="account" data-dark={dark}>
       <div className="entry">
-        <div className="wordmark">
-          <img src={new URL("./mark.svg", import.meta.url).href} width="44" height="44" alt="" />
-          Together Meet
-        </div>
-        <button
-          type="button"
-          className="scheme"
-          aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-          onClick={() => setDark(!dark)}
-        >
-          <Icon name={dark ? "sun" : "moon"} />
-        </button>
-        <main className="formArea" aria-busy={!!busy}>
+        <BrandBar dark={dark} toggle={() => setDark(!dark)} />
+        <main className="formArea">
+          <span className="srOnly" role="status">
+            {busy === "login"
+              ? "Signing in…"
+              : busy === "register"
+                ? "Creating account…"
+                : busy === "logout"
+                  ? "Signing out…"
+                  : ""}
+          </span>
           {!session ? (
-            <div role="status">
-              {busy ? (
-                "Checking your session…"
-              ) : (
-                <>
-                  {message}
-                  <button type="button" className="primary" onClick={() => void run("session")}>
-                    Try again
-                  </button>
-                </>
-              )}
-            </div>
+            busy ? (
+              <p className="pending" role="status">
+                Checking your session…
+              </p>
+            ) : (
+              <>
+                <h1>Connection interrupted</h1>
+                <Feedback message={feedback} />
+                <button type="button" className="primary" onClick={() => void run("session")}>
+                  <Icon name="refresh" />
+                  Try again
+                </button>
+              </>
+            )
           ) : session.state === "signed_in" ? (
             <>
-              <div className="confirmation">
+              <div className="confirmation glass">
                 <Icon name="check" />
               </div>
               <h1 ref={heading} tabIndex={-1}>
                 You're signed in
               </h1>
-              <p className="address">{session.email}</p>
+              <p className="address">
+                <Icon name="user" />
+                <bdi>{session.email}</bdi>
+              </p>
               {!session.verified && (
                 <div className="verification">
                   <Icon name="mail" />
@@ -237,7 +246,7 @@ export function Account() {
                   </div>
                 </div>
               )}
-              {message}
+              <Feedback message={feedback} />
               <button
                 type="button"
                 className="primary"
@@ -247,27 +256,27 @@ export function Account() {
                   setSettings(true);
                 }}
               >
-                <Icon name="lock" />
+                <Icon name="shield" />
                 Account security
               </button>
               <button
                 type="button"
-                className="signOut"
+                className="textAction signOut"
                 disabled={!!busy}
                 onClick={() => void run("logout")}
               >
-                {busy === "logout" ? "Signing out…" : "Sign out"}
                 <Icon name="out" />
+                {busy === "logout" ? "Signing out…" : "Sign out"}
               </button>
             </>
           ) : (
             <>
-              <h1 ref={heading} tabIndex={-1}>
+              <h1 ref={heading} tabIndex={-1} key={title}>
                 {title}
               </h1>
               <p className="intro">
                 {signup
-                  ? "Get started with Together Meet."
+                  ? "Use your email to join Together Meet."
                   : "Sign in to your Together Meet account."}
               </p>
               {notice && (
@@ -275,63 +284,59 @@ export function Account() {
                   {notice}
                 </p>
               )}
-              <form noValidate onSubmit={submit} method="post">
-                <label htmlFor="email">Email address</label>
-                <div className="inputWrap">
-                  <Icon name="mail" />
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="you@example.com"
-                    required
-                    ref={email}
-                    aria-invalid={field === "email"}
-                    aria-describedby={field === "email" ? "auth-error" : undefined}
-                  />
+              <form
+                noValidate
+                onSubmit={submit}
+                method="post"
+                aria-busy={pending}
+                onInput={(e) => {
+                  if (!field || (e.target instanceof HTMLInputElement && e.target.name === field)) {
+                    setFeedback("");
+                    setField("");
+                  }
+                }}
+              >
+                <div className="field">
+                  <label htmlFor="email">Email address</label>
+                  <div className="inputWrap">
+                    <Icon name="mail" />
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="you@example.com"
+                      required
+                      ref={email}
+                      aria-invalid={field === "email"}
+                      aria-describedby={field === "email" ? "auth-error" : undefined}
+                    />
+                  </div>
+                  <div className="help">
+                    {field === "email" && <Feedback message={feedback} id="auth-error" />}
+                  </div>
                 </div>
-                {field === "email" && message}
-                <label htmlFor="password">Password</label>
-                <div className="inputWrap">
-                  <Icon name="lock" />
-                  <input
-                    id="password"
-                    name="password"
-                    type={shown ? "text" : "password"}
-                    autoComplete={signup ? "new-password" : "current-password"}
-                    placeholder={signup ? "Create a password" : "Enter your password"}
-                    required
-                    ref={password}
-                    aria-invalid={field === "password"}
-                    aria-describedby={
-                      field === "password" ? "auth-error" : signup ? "guidance" : undefined
-                    }
-                  />
-                  <button
-                    className="reveal"
-                    type="button"
-                    aria-label={shown ? "Hide password" : "Show password"}
-                    onClick={() => setShown(!shown)}
-                  >
-                    <Icon name={shown ? "hide" : "eye"} />
-                  </button>
-                </div>
-                {signup && (
-                  <p id="guidance">Use at least 15 characters. Spaces and Unicode are welcome.</p>
-                )}
-                {field !== "email" && message}
-                <button className="primary" type="submit" disabled={!!busy}>
-                  {busy
-                    ? signup
-                      ? "Creating account…"
-                      : "Signing in…"
-                    : signup
-                      ? "Create account"
-                      : "Sign in"}
-                  <Icon name="arrow" />
+                <PasswordField
+                  key={signup ? "new" : "existing"}
+                  inputRef={password}
+                  name="password"
+                  label="Password"
+                  guide={signup}
+                  placeholder={signup ? "Create a password" : "Enter your password"}
+                  problem={field === "password" ? feedback : ""}
+                />
+                {!field && <Feedback message={feedback} />}
+                <button type="submit" className="primary" disabled={!!busy}>
+                  {pending ? (
+                    <span className="pending">{signup ? "Creating account…" : "Signing in…"}</span>
+                  ) : (
+                    <>
+                      {signup ? "Create account" : "Sign in"}
+                      <Icon name="arrow" />
+                    </>
+                  )}
                 </button>
               </form>
               <p className="alternate">
@@ -339,13 +344,11 @@ export function Account() {
                 <a
                   href={signup ? "/" : "/signup"}
                   onClick={(event) => {
-                    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     event.preventDefault();
                     if (current.current) return;
                     history.pushState(null, "", signup ? "/" : "/signup");
-                    if (password.current) password.current.value = "";
                     setSignup(!signup);
-                    setShown(false);
                     setFeedback("");
                     setField("");
                     setNotice("");

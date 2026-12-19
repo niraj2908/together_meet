@@ -6,7 +6,8 @@ import {
   type SecurityAction,
   type SessionList,
 } from "@together/contracts";
-import { call, errors, Icon } from "./account-ui.tsx";
+import { sessionSummary, replacementProblem } from "./presentation.ts";
+import { BrandBar, call, errors, Icon, PasswordField, Feedback } from "./account-ui.tsx";
 
 type Props = {
   auth: Extract<AuthState, { state: "signed_in" }>;
@@ -31,42 +32,56 @@ const date = new Intl.DateTimeFormat(undefined, {
 });
 const stamp = (n: number) => <time dateTime={new Date(n).toISOString()}>{date.format(n)}</time>;
 
-function PasswordField({
-  name,
-  label,
-  invalid,
+function SessionRow({
+  item,
+  index,
+  now,
+  select,
 }: {
-  name: string;
-  label: string;
-  invalid: boolean;
+  item: BrowserSession;
+  index: number;
+  now: number;
+  select: (trigger: HTMLButtonElement) => void;
 }) {
-  const [shown, setShown] = useState(false);
+  const relative = sessionSummary(item, now);
   return (
-    <>
-      <label htmlFor={name}>{label}</label>
-      <div className="inputWrap">
-        <Icon name="lock" />
-        <input
-          required
-          type={shown ? "text" : "password"}
-          name={name}
-          id={name}
-          autoComplete={name === "currentPassword" ? "current-password" : "new-password"}
-          aria-invalid={invalid}
-          aria-describedby={
-            invalid ? "security-error" : name === "newPassword" ? "password-tip" : undefined
-          }
-        />
+    <li>
+      <div className="glass browserSymbol" data-current={item.current}>
+        <Icon name="browser" />
+      </div>
+      <div className="sessionDetails">
+        <h3>
+          {item.current ? "This browser" : `Browser session ${index}`}
+          {item.current && <span>Current</span>}
+        </h3>
+        <details>
+          <summary>
+            {relative ? (
+              <>
+                {relative.signedIn} · {relative.expires}
+              </>
+            ) : (
+              "Check local times"
+            )}
+            <Icon name="down" />
+            <span className="srOnly">Exact times in this browser’s time zone</span>
+          </summary>
+          <p>Signed in {stamp(item.created)}</p>
+          {item.activity !== item.created && <p>Last active {stamp(item.activity)}</p>}
+          <p>Expires {stamp(item.expires)}</p>
+        </details>
+      </div>
+      {!item.current && (
         <button
           type="button"
-          className="reveal"
-          aria-label={(shown ? "Hide " : "Show ") + label.toLowerCase()}
-          onClick={() => setShown(!shown)}
+          className="textAction revoke"
+          aria-label={`Sign out browser session ${index}`}
+          onClick={(event) => select(event.currentTarget)}
         >
-          <Icon name={shown ? "hide" : "eye"} />
+          Sign out
         </button>
-      </div>
-    </>
+      )}
+    </li>
   );
 }
 
@@ -76,6 +91,8 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
   const [error, setError] = useState("");
   const [field, setField] = useState("");
   const [notice, setNotice] = useState("");
+  const [sample, setSample] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -88,8 +105,10 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     setError("");
     setField("");
   }
-  function open(action: SecurityAction, target?: BrowserSession) {
+  function open(trigger: HTMLButtonElement, action: SecurityAction, target?: BrowserSession) {
     if (submitting.current) return;
+    // Native dialog restoration needs a focus origin even on pointer activation.
+    trigger.focus({ preventScroll: true });
     setChoice(target ? { action, target } : { action });
     setNotice("");
     setError("");
@@ -102,7 +121,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     }
   }, [choice]);
 
-  async function request(command?: Choice, body?: unknown) {
+  async function request(command?: Choice, body?: unknown, manual = false) {
     if (submitting.current) return;
     submitting.current = !!command;
     active.current?.abort();
@@ -110,6 +129,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     active.current = controller;
     const timeout = setTimeout(() => controller.abort(), 12000);
     if (command) setBusy(true);
+    setRefreshing(manual);
     let reload = false;
     try {
       const result = await call(
@@ -128,6 +148,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
         if (result.error === "missing_session") {
           close();
           setNotice(errors.missing_session);
+          title.current?.focus();
           reload = true;
           return;
         }
@@ -145,7 +166,9 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
           return;
         }
         current.current = id;
-        // Polling must still revalidate ownership, but a stable list needs no DOM work.
+        setSample(Date.now());
+        if (manual) setNotice("Sessions refreshed.");
+        // Keep the validated list stable. Relative labels sample this one refresh clock.
         setData((previous) =>
           previous &&
           previous.verified === result.verified &&
@@ -175,6 +198,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
           command.action === "revoke" ? "Session signed out." : "All other sessions signed out.",
         );
         setData(null);
+        title.current?.focus();
         reload = true;
       } else throw new Error();
     } catch {
@@ -190,6 +214,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
         active.current = null;
         submitting.current = false;
         setBusy(false);
+        setRefreshing(false);
         if (reload) void request();
       }
     }
@@ -229,12 +254,12 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     if (passwordProblem(password) === "password_size")
       return fail("currentPassword", errors.password_size);
     if (choice.action === "change-password") {
-      const problem = passwordProblem(next);
-      if (problem) return fail("newPassword", errors[problem]);
-      if (password.normalize("NFC") === next.normalize("NFC"))
-        return fail("newPassword", errors.password_unchanged);
-      if (next !== values.get("confirmation"))
-        return fail("confirmation", "Passwords don’t match.");
+      const problem = replacementProblem(password, next, values.get("confirmation"));
+      if (problem)
+        return fail(
+          problem.field,
+          problem.reason === "mismatch" ? "Passwords don’t match." : errors[problem.reason],
+        );
     }
     setField("");
     setError("");
@@ -247,22 +272,14 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
   const changing = choice?.action === "change-password";
   return (
     <div className="account security" data-dark={dark}>
-      <div className="settingsTop">
-        <div className="wordmark">
-          <img src={new URL("./mark.svg", import.meta.url).href} alt="" width="38" height="38" />
-          Together Meet
-        </div>
+      <BrandBar dark={dark} toggle={toggle} />
+      <main className="settingsBody">
         <button
           type="button"
-          className="scheme"
-          aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-          onClick={toggle}
+          className="textAction backLink"
+          onClick={() => leave()}
+          disabled={busy}
         >
-          <Icon name={dark ? "sun" : "moon"} />
-        </button>
-      </div>
-      <main className="settingsBody">
-        <button type="button" className="backLink" onClick={() => leave()} disabled={busy}>
           <Icon name="arrow" />
           Back to account
         </button>
@@ -273,8 +290,8 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
             </h1>
             {data && (
               <div className="securityIdentity">
-                <strong>{data.email}</strong>
-                <span>
+                <bdi>{data.email}</bdi>
+                <span data-verified={data.verified}>
                   <Icon name="mail" />
                   {data.verified ? "Email verified" : "Email unverified"}
                 </span>
@@ -283,17 +300,10 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
           </div>
           <img alt="" src={new URL("./conversation.svg", import.meta.url).href} />
         </div>
-        {notice && (
-          <p role="status" className="notice">
-            {notice}
-          </p>
-        )}
         {!data ? (
           error ? (
             <>
-              <p role="alert" className="authError">
-                {error}
-              </p>
+              <Feedback message={error} />
               <button
                 className="settingAction"
                 type="button"
@@ -302,11 +312,14 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                   void request();
                 }}
               >
+                <Icon name="refresh" />
                 Try again
               </button>
             </>
           ) : (
-            <p role="status">Checking sessions…</p>
+            <p className="pending" role="status">
+              Checking sessions…
+            </p>
           )
         ) : (
           <>
@@ -318,7 +331,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               <button
                 type="button"
                 className="settingAction"
-                onClick={() => open("change-password")}
+                onClick={(event) => open(event.currentTarget, "change-password")}
               >
                 <Icon name="lock" />
                 Change password
@@ -330,52 +343,30 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 <button
                   type="button"
                   className="textAction"
+                  disabled={refreshing}
                   onClick={() => {
                     setNotice("");
-                    void request();
+                    void request(undefined, undefined, true);
                   }}
                 >
+                  <Icon name="refresh" />
                   Refresh
                 </button>
               </div>
-              <p>Each sign-in represents a browser session. Times are local to this browser.</p>
+              <p role="status" className="sessionFeedback" data-active={!!(notice || refreshing)}>
+                {refreshing
+                  ? "Refreshing…"
+                  : notice || "Expand a session to see exact times in your time zone."}
+              </p>
               <ul>
                 {data.sessions.map((item, i) => (
-                  <li key={item.reference}>
-                    <div className="browserSymbol" aria-hidden="true">
-                      <svg
-                        aria-hidden="true"
-                        width="25"
-                        height="25"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                      >
-                        <rect x="2" y="4" width="20" height="16" rx="3" />
-                        <path d="M2 9h20m-17-2.5h2m1.5 0h2" />
-                      </svg>
-                    </div>
-                    <div className="sessionDetails">
-                      <h3>
-                        {item.current ? "This browser" : `Browser session ${i}`}
-                        {item.current && <span>Current</span>}
-                      </h3>
-                      <p>Signed in {stamp(item.created)}</p>
-                      {item.activity !== item.created && <p>Last active {stamp(item.activity)}</p>}
-                      <p>Expires {stamp(item.expires)}</p>
-                    </div>
-                    {!item.current && (
-                      <button
-                        type="button"
-                        className="textAction revoke"
-                        aria-label={`Sign out browser session ${i}`}
-                        onClick={() => open("revoke", item)}
-                      >
-                        Sign out
-                      </button>
-                    )}
-                  </li>
+                  <SessionRow
+                    item={item}
+                    index={i}
+                    key={item.reference}
+                    now={sample}
+                    select={(trigger) => open(trigger, "revoke", item)}
+                  />
                 ))}
               </ul>
               {data.sessions.length === 1 && (
@@ -389,7 +380,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                   <button
                     type="button"
                     className="settingAction"
-                    onClick={() => open("revoke-others")}
+                    onClick={(event) => open(event.currentTarget, "revoke-others")}
                   >
                     {labels["revoke-others"]}
                   </button>
@@ -397,8 +388,9 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 <button
                   type="button"
                   className="textAction danger"
-                  onClick={() => open("revoke-all")}
+                  onClick={(event) => open(event.currentTarget, "revoke-all")}
                 >
+                  <Icon name="out" />
                   {labels["revoke-all"]}
                 </button>
               </div>
@@ -407,7 +399,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
         )}
         {choice && (
           <dialog
-            className="formArea securityDialog"
+            className="securityDialog"
             ref={dialog}
             aria-labelledby="security-question"
             aria-describedby="security-effect"
@@ -416,10 +408,15 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               if (!submitting.current) close();
             }}
           >
-            <h2 id="security-question">{labels[choice.action]}</h2>
+            <div className="dialogTitle">
+              <div className="glass" data-danger={!changing}>
+                <Icon name={changing ? "lock" : "out"} />
+              </div>
+              <h2 id="security-question">{labels[choice.action]}</h2>
+            </div>
             <p id="security-effect">
               {changing ? (
-                "All sessions, including this one, will end. Sign in again with your new password."
+                "This signs you out everywhere. Sign in again with your new password."
               ) : choice.target ? (
                 <>
                   End the session started {stamp(choice.target.created)}? This browser stays signed
@@ -431,7 +428,24 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 "All sessions will end, including this browser. You’ll need to sign in again."
               )}
             </p>
-            <form method="post" noValidate onSubmit={submit} aria-busy={busy}>
+            <span className="srOnly" role="status">
+              {busy ? "Verifying your password…" : ""}
+            </span>
+            <form
+              method="post"
+              noValidate
+              onSubmit={submit}
+              aria-busy={busy}
+              onInput={(event) => {
+                if (
+                  !field ||
+                  (event.target instanceof HTMLInputElement && event.target.name === field)
+                ) {
+                  setField("");
+                  setError("");
+                }
+              }}
+            >
               <input
                 hidden
                 readOnly
@@ -443,34 +457,37 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               <PasswordField
                 name="currentPassword"
                 label="Current password"
-                invalid={field === "currentPassword"}
+                problem={field === "currentPassword" ? error : ""}
               />
               {changing && (
                 <>
                   <PasswordField
                     name="newPassword"
                     label="New password"
-                    invalid={field === "newPassword"}
+                    guide
+                    problem={field === "newPassword" ? error : ""}
                   />
-                  <p id="password-tip">At least 15 characters. Spaces are welcome.</p>
                   <PasswordField
                     name="confirmation"
                     label="Confirm new password"
-                    invalid={field === "confirmation"}
+                    problem={field === "confirmation" ? error : ""}
                   />
                 </>
               )}
-              {error && (
-                <p role="alert" id="security-error" className="authError">
-                  {error}
-                </p>
-              )}
-              <button type="submit" className="primary" disabled={busy}>
-                {busy ? "Verifying…" : labels[choice.action]}
-              </button>
-              <button type="button" className="textAction cancel" disabled={busy} onClick={close}>
-                Cancel
-              </button>
+              {!field && <Feedback message={error} id="security-error" />}
+              <div className="dialogActions">
+                <button
+                  type="button"
+                  className="settingAction cancel"
+                  disabled={busy}
+                  onClick={close}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="primary" data-danger={!changing} disabled={busy}>
+                  {busy ? <span className="pending">Verifying…</span> : labels[choice.action]}
+                </button>
+              </div>
             </form>
           </dialog>
         )}

@@ -12,6 +12,8 @@ Use decimal bytes for these starting targets. A regression needs attribution, a 
 
 Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinned Node runtime. Check which chunks load on a fresh visit. Compare the same route, browser, cache state, viewport and compression settings. Count open streams separately. Record first paint, request count, repeated navigation, settled heap samples and listener growth. Verify cold errors, offline recovery, keyboard use and both themes. Compare against the [1R baseline](../reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md). A single sample cannot establish a speedup or rule out leaks.
 
+[Stage 2.2C-2](../reports/STAGE_02_2C_2_DESIGN_SYSTEM.md) measured 73,759 B of initial JavaScript and 82,853 B for initial static assets with Node gzip. The 2,453 B increase over 1R pays for shared form feedback, icons, responsive styling and accessible states. Keep settings and diagnostics scripts deferred. Preserve the single watched stylesheet until a measured benefit justifies a change to development asset updates.
+
 Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).
 
 ## Workstation and service

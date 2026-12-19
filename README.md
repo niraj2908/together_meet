@@ -31,6 +31,8 @@ Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup
 
 After signing in, choose [Account security](http://127.0.0.1:5173/security) to see active browser sessions, sign out individual sessions, sign out others or end every session. Confirm these actions with your current password. Changing your password requires signing in again on every browser. See the [review report](docs/reports/STAGE_02_2C_1_ACCOUNT_SECURITY.md).
 
+The [design system](docs/design/DESIGN_SYSTEM.md) covers light and dark themes, password guidance and accessible account controls. On the security page, expand a session’s time summary to see exact local times. Refresh checks the server without extending the session. See the [visual review and performance measurements](docs/reports/STAGE_02_2C_2_DESIGN_SYSTEM.md).
+
 Open [the diagnostics page](http://127.0.0.1:5173/diagnostics). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Web code and styles update without navigating away. React state can reset. API and shared contract TypeScript changes restart the listener automatically. Stop with Ctrl+C.
 
 Run `pnpm test` for unit and boundary checks, `pnpm test:integration` for loopback checks and `pnpm build` for production output. `pnpm check` runs all three plus type checking, linting and format verification.
