@@ -1,4 +1,5 @@
-import { DatabaseError } from "../apps/api/src/database/config.ts";
+import { DatabaseError, directory } from "../apps/api/src/database/config.ts";
+import { dbSpace, StorageError } from "./resources.ts";
 import { Database } from "../apps/api/src/database/pool.ts";
 import { ensureIssuer, start, status, stop } from "./cluster.ts";
 
@@ -23,6 +24,26 @@ async function main() {
   if (command === "down") {
     await stop(env);
     console.log(env, "stopped");
+    return;
+  }
+  if (command === "clean-sessions") {
+    dbSpace("db-clean", directory(env));
+    const issuer = new Database(env, "issuer");
+    try {
+      let count = 0;
+      while (count < 16) {
+        const changed = await issuer.transaction(async (c) => {
+          const { rows } = await c.query("SELECT tm.clean_one_session() AS changed");
+          if (typeof rows[0]?.changed !== "boolean") throw new DatabaseError("invalid_cleanup");
+          return rows[0].changed;
+        });
+        if (!changed) break;
+        count++;
+      }
+      console.log(env, "sessions retired", count);
+    } finally {
+      await issuer.close();
+    }
     return;
   }
   if (command !== "migrate" && command !== "verify") throw new DatabaseError("unknown_command");
@@ -54,8 +75,11 @@ async function main() {
               AND has_function_privilege('tm.password_for(text)','EXECUTE')
               AND has_function_privilege('tm.password_session(text,bytea,bytea)','EXECUTE')
               AND has_function_privilege('tm.current_email(bytea)','EXECUTE')
+              AND has_function_privilege('tm.security_list(bytea)','EXECUTE')
+              AND has_function_privilege('tm.secure_action(bytea,text,uuid,bytea,bytea,bytea)','EXECUTE')
+              AND has_function_privilege('tm.clean_one_session()','EXECUTE')
               AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-                AND has_function_privilege(oid,'EXECUTE'))=4 END`);
+                AND has_function_privilege(oid,'EXECUTE'))=7 END`);
             if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
           });
         } finally {
@@ -70,6 +94,8 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e instanceof DatabaseError ? e.message : "database_command_failed");
+  console.error(
+    e instanceof DatabaseError || e instanceof StorageError ? e.message : "database_command_failed",
+  );
   process.exitCode = 1;
 });

@@ -1,0 +1,19 @@
+# Performance budgets
+
+## Browser delivery
+
+Use decimal bytes for these starting targets. A regression needs attribution, a measured benefit and a plan to reduce the cost or revise the target with evidence.
+
+| Cold sign-in on the default path | Target | Measurement |
+| --- | ---: | --- |
+| Initial JavaScript | 150,000 B | Sum gzip of entry and all required initial scripts |
+| Initial page transfer | 500,000 B | Count HTML, JS, CSS, artwork, boot requests, duplicate transfers and headers. Separate static compression estimates from network observations |
+| Persistent app-managed storage | 10,000,000 B | Default app data across browser stores, excluding browser-managed HTTP cache and required HttpOnly cookies. No authentication secrets in script storage |
+
+Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinned Node runtime. Check which chunks load on a fresh visit. Compare the same route, browser, cache state, viewport and compression settings. Count open streams separately. Record first paint, request count, repeated navigation, settled heap samples and listener growth. Verify cold errors, offline recovery, keyboard use and both themes. Compare against the [1R baseline](../reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md). A single sample cannot establish a speedup or rule out leaks.
+
+Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).
+
+## Workstation and service
+
+Use [operation budgets](RESOURCE_STRATEGY.md) for local disk, CPU and test concurrency. Production estimates must include simultaneous active clients, connection pools, isolation, egress, failure recovery, queue limits and cost per workload. Measure latency distributions with sufficient samples under sustained load. Establish alert thresholds and overload behavior before rollout. No production capacity is inferred from a developer machine or database seat counts.

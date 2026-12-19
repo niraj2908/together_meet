@@ -1,18 +1,38 @@
 # Resource strategy
 
-The [audit](../reports/STAGE_00_AUDIT.md) shows 8 GiB unified memory and about 21 GiB available disk. Docker reports about 3.82 GiB total VM memory. This is capacity, not measured consumption. Browser decode, GPU inference and the VM compete for the same physical memory.
+## Developer workstation
 
-- Start with native ARM tools, one browser engine and one test worker. Use one disposable database only when necessary. Avoid emulated images and simultaneous builds, large model loads and container suites.
-- Before downloads estimate compressed and expanded size including browser binaries, images, build caches and weights. Proposed reserve is 15 GiB free. Defer work that could cross it. No automatic cleanup, drive access or Docker reconfiguration.
-- Sample memory pressure, swap growth, disk and audio gaps before and during trials. Stop optional workloads on sustained pressure or degraded calls. Test a small quantized model alone before combining with media. Reduce frame sampling and disable effects before sacrificing audio.
-- Run larger tests only on separately approved zero-cost resources. The laptop cannot validate distributed capacity by itself. Do not assume Python native wheels, GPU acceleration or ARM container support until tested.
+Use the pinned local runtime and the existing package store. Measure with `df -k .` and `pnpm resources:report` before and after significant changes. The report counts allocated blocks and apparent bytes once per hard-linked file. It reads metadata only, skips other mounts and does not follow links. APFS clones and snapshots can share blocks. A volume change also includes other writers and swap.
 
-## Stage 1 measurements
+[Preflight](../../tools/resources.ts) requires available bytes ≥ estimated new data + scratch + safety. Safety is the emergency floor plus operation-specific concurrent activity. Equality passes. The floor is 4 GiB locally. On this 8 GB unified-memory workstation we allow 2 GiB for OS and swap emergencies plus 2 GiB for volume fluctuations. The [earlier review](../reports/STAGE_02_2C_1_ACCOUNT_SECURITY.md) saw about 1.45 GiB variation. This is a conservative planning allowance, never a prediction of peak swap. One heavy job at a time is assumed.
 
-On the M1, the root dependency tree and workspace-local pnpm store each reported about 166 MiB. APFS clones can share blocks. Reserve space for tool archives, registry metadata, per-app caches and browser profiles too. Sample `df -k .` before and after installs and `du -sh node_modules .pnpm-store` for directory sizes. The [report](../reports/STAGE_01_FOUNDATION.md) separates wall time, sampled RSS and volume changes. Keep tests sequential and stop the development origin before rerunning resource measurements. No server VM or additional browser binary is required.
+| Work | New MiB | Scratch / WAL MiB | Concurrent MiB |
+| --- | ---: | ---: | ---: |
+| Existing stopped database | 16 | 128 | 256 |
+| New cluster | 96 | 192 | 256 |
+| Migration | 64 + 3 × measured database MiB | 256 | 256 |
+| Session cleanup | 8 | 128 | 256 |
+| PostgreSQL regression and recovery | 128 | 512 | 512 |
+| Cold PostgreSQL compilation | 320 | 512 | 512 |
+| Frozen dependency installation | 384 | 384 | 512 |
+| Production build | 8 | 64 | 256 |
+| Browser review | 64 | 128 | 512 |
+| Loopback tests | 0 | 32 | 128 |
+| Unit tests | 0 | 8 | 64 |
+| Read-only verification | 0 | 0 | 0 |
+| Future model | archive + expanded | expanded | 512 |
 
-## Stage 2.1 database budget
+The [native build](../reports/STAGE_02_1_DATABASE_FOUNDATION.md) occupied 272 MiB. [Local samples](../reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md) showed a 46 MiB new cluster, 32 MiB WAL after regression, about 336 MiB for dependencies and store together, sub-MiB output and a few MiB per fresh Chrome profile. Estimates round up, allow archive extraction and temporary copies and leave several observed WAL sets for recovery. Migration scales with the actual database to allow a rewrite, index rebuild and associated WAL. Short tests write little by design. Measure again for larger fixtures, concurrent workloads or changes to retention. Raise the estimate for bulk DDL or exceptional WAL volume before proceeding.
 
-Reserve 15 GiB on the laptop. Require more than 16 GiB before the two-job native build and at least 15.5 GiB before local startup. The [measured trial](../reports/STAGE_02_1_DATABASE_FOUNDATION.md) used 272 MiB for the build tree including the installation. Recheck WAL, storage, memory pressure and swap between runs. Keep only the necessary clusters running. Single-process RSS excludes other backends and cannot estimate peak cluster cost.
+## Operation
 
-The separate CI job uses a disposable public-repository Linux [hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with 14 GB listed disk. Only that hosted workspace uses minimums of 3 GiB before build and 2 GiB for startup. The [runner image manifest](https://raw.githubusercontent.com/actions/runner-images/main/images/ubuntu/Ubuntu2404-Readme.md) lists Flex, Bison and GCC. Verify on hosted execution. No self-hosted or paid runners.
+- Before installation run `node tools/resources.ts install` from the physical root. Workspace install scripts stay disabled. Reuse verified tools. Use `pnpm resources:check` for the default build estimate or supply `unit`, `integration`, `browser`, `install`, `db-build`, `db-up dev`, `db-up test`, `db-test` or `verify`. For a future model use `pnpm resources:check model <archiveMiB> <expandedMiB>` with positive integers rounded up for the intended local cache. No download is performed.
+- Cold native compilation, cluster initialization or restart, migration, cleanup, database regression and production build enforce preflight automatically. An already running server is checked for identity and readiness. Unit and loopback estimates are advisory for planning. Read-only status, verification and shutdown remain available under pressure. A cached native build still checks archive integrity and tool versions.
+- Use writer-available blocks on each target or its nearest existing parent. Use the least available result across destinations, including cluster data and WAL. Keep caches, temporary browser profiles and outputs inside the checkout. Unknown capacity or unsafe paths block guarded writes. Errors give operation, available bytes, additional bytes, safety and shortfall or indicate unknown values. Recheck permissions and available capacity before retrying. Continue independent lightweight work.
+- Preflight cannot reserve blocks. Sample free space, memory pressure and swap during long runs. Pause optional work on sustained pressure. Keep one browser, one test worker and at most two native build jobs. Avoid duplicate checkouts, VM overhead and unrelated background services. Keep logs terse and bounded per run, retain useful evidence and close owned processes. Preview ownership and inspect for live processes, links and mounts before removing any current-run temporary directory. Never purge by age, size or pattern. No automatic cleanup of existing caches, credentials or databases.
+
+## Hosted CI and production
+
+The disposable [hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) uses a 2 GiB emergency floor only in the exact Linux GitHub-hosted workspace outside production. This retains the previous CI startup minimum and more than 3 GiB total for native compilation. Both jobs preflight installation. Self-hosted, unknown and production contexts retain the full local floor. Never override environment identity to gain headroom.
+
+Production requires separate measured volume and failure budgets for WAL, backups, recovery, concurrent writes, temporary files and alarms. Validate restore under load and retain durability and security settings. Review capacity and costs before provisioning. Browser constraints are independent. See [performance budgets](PERFORMANCE_BUDGETS.md) and [adaptive client architecture](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).

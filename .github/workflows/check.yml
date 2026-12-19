@@ -29,6 +29,7 @@ jobs:
         with:
           run_install: false
           cache: false
+      - run: node tools/resources.ts install
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm check
 
@@ -48,6 +49,7 @@ jobs:
         with:
           run_install: false
           cache: false
+      - run: node tools/resources.ts install
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm db:build
       - id: start

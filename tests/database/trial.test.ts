@@ -22,6 +22,8 @@ import {
 } from "./fixtures.ts";
 import { sessionTests } from "./sessions.ts";
 import { authenticationTests, offlineAuth } from "./auth.ts";
+import { securityTests } from "./security.ts";
+import { dbSpace } from "../../tools/resources.ts";
 
 test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   assert.equal(
@@ -29,6 +31,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     true,
     "Set TM_DB_TEST=isolated and run db:up test first",
   );
+  dbSpace("db-test", directory("test"));
   await status("test");
   const path = `${directory("test")}/trial.lock`;
   const lock = openSync(path, "wx", 0o600);
@@ -58,7 +61,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0006_bad.sql",
+        name: "0007_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -211,6 +214,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
 
   await sessionTests(t, owner, app);
   await authenticationTests(t, owner, app);
+  await securityTests(t, owner, app);
 
   await t.test("A and B · last seat both orders and duplicate principal", async () => {
     const times: number[] = [];
@@ -609,7 +613,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       assert.equal(
         (await read("SELECT 1 FROM tm.email_identity JOIN tm.password_credential USING(account)"))
           .length,
-        2,
+        3,
       );
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
       for (const row of await read(

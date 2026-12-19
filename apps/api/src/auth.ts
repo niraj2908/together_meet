@@ -4,10 +4,12 @@ import {
   isAuthResult,
   isCredentials,
   passwordProblem,
+  securityActions,
+  securityInput,
   type AuthResult,
 } from "@together/contracts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { login, profile, register } from "./database/accounts.ts";
+import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { Database } from "./database/pool.ts";
 import { SessionHandle, sessions } from "./database/sessions.ts";
@@ -58,15 +60,20 @@ export function budget() {
   };
 }
 
-// Only a flat string pair or an empty object is valid. Count lexical strings
+// Only up to two flat string fields are valid. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
 function parse(body: Buffer): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
   const data: unknown = JSON.parse(text);
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
   const strings = text.match(/"(?:[^"\\]|\\.)*"/gu)?.length ?? 0;
-  if (strings === 0 && Object.keys(data).length === 0) return data;
-  if (strings !== 4 || !isCredentials(data)) throw new Error();
+  const values = Object.values(data);
+  if (
+    values.length > 2 ||
+    strings !== values.length * 2 ||
+    values.some((v) => typeof v !== "string")
+  )
+    throw new Error();
   return data;
 }
 
@@ -84,6 +91,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
   const mode = "loopback";
   const cookies = names(mode);
   const allowed = budget();
+  const securityBudget = budget();
   let issuer: Database | undefined;
   let runtime: Database | undefined;
   const accounts = () => (issuer ??= new Database(options.environment, "issuer"));
@@ -166,13 +174,15 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         return send(reply, 415, { error: "invalid_type" });
       if (Number(h["content-length"] ?? 0) > limit)
         return send(reply, 413, { error: "body_too_large" });
-      const logout = req.url === `${prefix}/logout`;
+      const authenticated = req.url !== `${prefix}/register` && req.url !== `${prefix}/login`;
       const sid = readCookie(req, cookies.sid);
-      const binding = logout ? sid : readCookie(req, cookies.pre);
+      const binding = authenticated ? sid : readCookie(req, cookies.pre);
       const header = h["x-csrf-token"];
-      const expected = binding ? proofs.get(key((logout ? "sid:" : "pre:") + binding)) : null;
+      const expected = binding
+        ? proofs.get(key((authenticated ? "sid:" : "pre:") + binding))
+        : null;
       if (
-        (!logout && sid !== undefined) ||
+        (!authenticated && sid !== undefined) ||
         !expected ||
         expected.until <= performance.now() ||
         typeof header !== "string" ||
@@ -193,6 +203,42 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       if (value !== undefined) reply.header("set-cookie", cookie(mode, "sid", "", 0));
       return send(reply, 200, guest(req, reply));
     });
+    function clearSession(req: FastifyRequest, reply: FastifyReply, value: string) {
+      proofs.delete(key(`sid:${value}`));
+      reply.header("set-cookie", cookie(mode, "sid", "", 0));
+      return send(reply, 200, guest(req, reply, true));
+    }
+    routes.get(`${prefix}/sessions`, async (req, reply) => {
+      const handle = SessionHandle.parse(readCookie(req, cookies.sid));
+      const list = handle && (await listSessions(accounts(), handle));
+      return list ? send(reply, 200, list) : send(reply, 401, { error: "expired" });
+    });
+    for (const action of securityActions) {
+      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+        const value = readCookie(req, cookies.sid);
+        const handle = SessionHandle.parse(value);
+        if (!handle || !value) return send(reply, 401, { error: "expired" });
+        const input = securityInput(action, req.body);
+        if (!input) return send(reply, 400, { error: "bad_request" });
+        const result = await secureAccount(accounts(), handle, input, (email) =>
+          securityBudget(email, performance.now()),
+        );
+        if (result === "updated") {
+          return action === "change-password" || action === "revoke-all"
+            ? clearSession(req, reply, value)
+            : send(reply, 200, { state: "updated" });
+        }
+        const status =
+          result === "expired" || result === "invalid_credentials"
+            ? 401
+            : result === "limited"
+              ? 429
+              : result === "missing_session"
+                ? 404
+                : 400;
+        return send(reply, status, { error: result });
+      });
+    }
     for (const kind of ["register", "login", "logout"] as const) {
       routes.post(`${prefix}/${kind}`, { bodyLimit: limit }, async (req, reply) => {
         if (kind === "logout") {
@@ -203,9 +249,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
           if (!handle || !value) return send(reply, 403, { error: "forbidden" });
           runtime ??= new Database(options.environment);
           await sessions(runtime).logout(handle);
-          proofs.delete(key(`sid:${value}`));
-          reply.header("set-cookie", cookie(mode, "sid", "", 0));
-          return send(reply, 200, guest(req, reply, true));
+          return clearSession(req, reply, value);
         }
         if (!isCredentials(req.body)) return send(reply, 400, { error: "bad_request" });
         const email = canonicalEmail(req.body.email);

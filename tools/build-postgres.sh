@@ -8,15 +8,13 @@ version=18.7
 archive="postgresql-$version.tar.bz2"
 digest=441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd
 case "$PWD" in *" "*) echo "Build requires a checkout path without spaces." >&2; exit 1;; esac
-minimum=16777216
-if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ] &&
-   [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "${GITHUB_WORKSPACE:-}" = "$PWD" ]; then
-  minimum=3145728
-fi
-test "$(df -Pk . | awk 'END {print $4}')" -gt "$minimum" || {
-  echo "Insufficient disk for local build and reserve." >&2
+if [ -L "$PWD/.cache" ] || [ -L "$base" ]; then
+  echo "Use a project-local PostgreSQL build directory." >&2
   exit 1
-}
+fi
+if [ ! -f "$base/$archive" ] || [ ! -x "$base/native/bin/postgres" ]; then
+  node tools/resources.ts db-build
+fi
 mkdir -p "$base"
 cd "$base"
 if [ ! -f "$archive" ]; then

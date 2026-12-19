@@ -70,6 +70,8 @@ test("development origin serves the client, rejects a second process and release
   assert.match(code, /__updates/);
   assert.doesNotMatch(code, /sensitive-fixture|@fastify|node:fs|\/@fs\/|__VITE_PRELOAD__/);
   assert.ok(!code.includes(process.cwd()));
+  assert.ok(!code.includes("Sign out other sessions"), "settings must load on demand");
+  assert.ok(!code.includes("Backend connected"), "diagnostics must load on demand");
   const denied = await fetch(`${origin}/__updates`, {
     headers: { origin: "https://example.org", accept: "text/event-stream" },
   });
@@ -95,6 +97,20 @@ test("development origin serves the client, rejects a second process and release
     assert.ok(update.length < 1024);
   }
   assert.ok(update.endsWith(`data: ${script}\n\n`));
+  // One live stream above, seven additional slots, then a bounded rejection.
+  const subscribers: Response[] = [];
+  try {
+    for (let i = 0; i < 7; i++) {
+      const next = await fetch(`${origin}/__updates`, { headers: { accept: "text/event-stream" } });
+      subscribers.push(next);
+      assert.equal(next.status, 200);
+    }
+    const excess = await fetch(`${origin}/__updates`, { headers: { accept: "text/event-stream" } });
+    assert.equal(excess.status, 503);
+    assert.deepEqual(await excess.json(), { error: "updates_busy" });
+  } finally {
+    await Promise.all(subscribers.map((s) => s.body?.cancel()));
+  }
   assert.match(update, /^data: \/assets\/[\w-]+\.css\n\ndata: \/assets\/[\w-]+\.js/);
   for (const path of ["/.env", "/package.json", "/src/main.tsx"]) {
     assert.equal((await fetch(origin + path)).status, 404);

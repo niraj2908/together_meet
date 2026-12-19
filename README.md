@@ -21,16 +21,21 @@ Select **Node.js 26.15.1** and **pnpm 11.29.1** in your shell using an existing 
 ```sh
 node -v
 pnpm -v
+node tools/resources.ts install
 pnpm install --frozen-lockfile
 pnpm check
 pnpm dev
 ```
 
-Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup). Use disposable local credentials on a trusted machine only. Loopback HTTP cookies are shared across ports. For account operations, first follow [database setup](docs/engineering/DATABASE_DEVELOPMENT.md) through `pnpm db:verify dev` including migration 0005. On later starts run `pnpm db:up dev` before `pnpm dev` and `pnpm db:down dev` after stopping the app. Diagnostics work with PostgreSQL offline.
+Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup). Use disposable local credentials on a trusted machine only. Loopback HTTP cookies are shared across ports. For account operations, first follow [database setup](docs/engineering/DATABASE_DEVELOPMENT.md) through `pnpm db:verify dev` including migration 0006. On later starts run `pnpm db:up dev` before `pnpm dev` and `pnpm db:down dev` after stopping the app. Diagnostics work with PostgreSQL offline.
+
+After signing in, choose [Account security](http://127.0.0.1:5173/security) to see active browser sessions, sign out individual sessions, sign out others or end every session. Confirm these actions with your current password. Changing your password requires signing in again on every browser. See the [review report](docs/reports/STAGE_02_2C_1_ACCOUNT_SECURITY.md).
 
 Open [the diagnostics page](http://127.0.0.1:5173/diagnostics). Refresh checks local API readiness and detects browser interfaces without activating devices. API presence alone cannot verify media support. Web code and styles update without navigating away. React state can reset. API and shared contract TypeScript changes restart the listener automatically. Stop with Ctrl+C.
 
 Run `pnpm test` for unit and boundary checks, `pnpm test:integration` for loopback checks and `pnpm build` for production output. `pnpm check` runs all three plus type checking, linting and format verification.
+
+Use `pnpm resources:report` for checkout allocation and `pnpm resources:check browser` before browser trials. See the [operation budgets](docs/engineering/RESOURCE_STRATEGY.md), [client targets](docs/engineering/PERFORMANCE_BUDGETS.md) and [local verification results](docs/reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md).
 
 If the port is busy, use `API_PORT=5174 pnpm dev` in a POSIX shell and open the printed URL. If installation rejects the engine, verify both versions above before retrying. Restart after configuration changes or a failed startup. HTML shell edits may require a browser reload.
 

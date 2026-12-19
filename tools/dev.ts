@@ -49,7 +49,10 @@ async function diagnostics() {
             assets = next;
             update = `data: ${css}\n\ndata: ${entry}\n\n`;
             for (const client of clients) {
-              if (!client.write(update)) client.end();
+              if (!client.write(update)) {
+                clients.delete(client);
+                client.end();
+              }
             }
             initial.resolve();
           },
@@ -73,10 +76,13 @@ async function diagnostics() {
 
   app.addHook("preClose", async () => {
     for (const client of clients) client.end();
+    clients.clear();
     await watcher.close();
   });
   app.get("/__updates", async (request, reply) => {
     if (request.headers.accept !== "text/event-stream") return reply.callNotFound();
+    // Keep long-lived development streams bounded even when tabs stop reading.
+    if (clients.size >= 8) return reply.code(503).send({ error: "updates_busy" });
     reply.raw.setTimeout(0);
     const stream = new PassThrough();
     clients.add(stream);
@@ -85,7 +91,7 @@ async function diagnostics() {
     return reply.type("text/event-stream").send(stream);
   });
 
-  for (const path of ["/", "/signup", "/diagnostics"])
+  for (const path of ["/", "/signup", "/security", "/diagnostics"])
     app.get(path, async (_request, reply) =>
       reply
         .type("text/html; charset=utf-8")

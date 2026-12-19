@@ -1,0 +1,297 @@
+.account .signOut,
+.security .textAction,
+.security .backLink {
+  color: var(--link);
+  background: none;
+  box-shadow: none;
+}
+.account .signOut {
+  margin: 12px auto 0;
+}
+.security .backLink {
+  margin: 20px 0 0;
+}
+.account .signOut:hover,
+.security .textAction:hover,
+.security .backLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.account.security {
+  display: block;
+  padding: 0 6% 48px;
+  --rule: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.settingsTop,
+.settingsTitle,
+.passwordLine,
+.sectionHeading,
+.sessionActions,
+.securityIdentity,
+.securityIdentity span,
+.sessionDetails h3 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.settingsTop,
+.settingsTitle,
+.passwordLine,
+.sectionHeading {
+  justify-content: space-between;
+}
+.security .settingsTop,
+.security .settingsBody {
+  width: min(100%, 800px);
+  margin-inline: auto;
+}
+.security .settingsTop {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.security .wordmark,
+.security[data-dark="true"] .wordmark,
+.security .scheme {
+  position: static;
+  margin: 0;
+  color: var(--ink);
+  align-self: center;
+}
+.security .scheme {
+  background: var(--field);
+  border-color: var(--rule);
+  flex-shrink: 0;
+}
+.backLink svg {
+  transform: rotate(180deg);
+}
+.settingsTitle {
+  padding: 8px 0 24px;
+}
+.settingsTitle > div,
+.sessionDetails {
+  min-width: 0;
+}
+.settingsTitle > img {
+  width: 18%;
+  margin-right: 2%;
+}
+.settingsTitle h1 {
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  letter-spacing: -0.055em;
+  outline: none;
+}
+.securityIdentity {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  overflow-wrap: anywhere;
+  font-size: 1.01rem;
+}
+.securityIdentity span {
+  color: var(--hint);
+  gap: 7px;
+  font-size: 0.91rem;
+}
+.securityIdentity svg {
+  width: 18px;
+}
+.settingsBody h2 {
+  font-size: 1.3rem;
+}
+.settingsBody p {
+  font-size: 0.95rem;
+  color: var(--hint);
+  line-height: 1.55;
+  margin-top: 5px;
+}
+.settingsBody .notice {
+  color: var(--jade);
+  margin: 0 0 18px;
+}
+.settingsBody .authError {
+  color: var(--alert);
+}
+.passwordLine,
+.sessionSection {
+  padding: 26px 0;
+  border-top: 1px solid var(--rule);
+}
+.security .settingAction {
+  padding: 0 16px;
+  background: var(--field);
+  color: var(--link);
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--link) 45%, transparent);
+  flex-shrink: 0;
+}
+.security .settingAction:hover {
+  background: var(--wash);
+}
+.sessionSection {
+  padding-top: 18px;
+}
+.sessionSection > p {
+  margin-top: 0;
+}
+.sessionSection ul {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0 0;
+}
+.sessionSection li {
+  display: flex;
+  gap: 18px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: center;
+}
+.sessionDetails h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  padding: 0;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 1.05rem;
+}
+.sessionDetails h3 span {
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  background: var(--wash);
+  color: var(--jade);
+  border-radius: 20px;
+}
+.sessionDetails p {
+  margin: 0;
+  font-size: 0.91rem;
+  font-variant-numeric: tabular-nums;
+}
+.browserSymbol {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  background: var(--wash);
+  color: var(--jade);
+  border-radius: 15px;
+}
+.sessionSection li:not(:first-child) .browserSymbol {
+  background: color-mix(in srgb, var(--link) 9%, transparent);
+  color: var(--link);
+}
+.security .revoke {
+  margin-left: auto;
+  flex: none;
+}
+.sessionActions {
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-top: 22px;
+}
+.security .danger {
+  color: var(--alert);
+}
+.sessionSection .onlySession {
+  margin-top: 16px;
+}
+.security .securityDialog {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  padding: 30px 32px 16px;
+  margin: auto;
+  width: min(440px, 94vw);
+  max-width: 94vw;
+  max-height: 94svh;
+  box-shadow: 0 18px 96px #001f3040;
+}
+.securityDialog::backdrop {
+  background: #051f3099;
+}
+.securityDialog h2 {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.securityDialog form {
+  margin-top: 20px;
+}
+.securityDialog .inputWrap {
+  height: 48px;
+}
+.securityDialog .inputWrap ~ label {
+  margin-top: 18px;
+}
+.securityDialog #password-tip {
+  font-size: 0.86rem;
+}
+.securityDialog .primary {
+  height: 50px;
+  margin-top: 22px;
+}
+.securityDialog .cancel {
+  margin: 5px auto 0;
+}
+@media (max-width: 640px) {
+  .security .settingsTop {
+    padding: 16px 0;
+  }
+  .security .wordmark {
+    font-size: 1.13rem;
+  }
+  .security .backLink {
+    margin-top: 12px;
+  }
+  .security .settingsTitle {
+    padding: 10px 0 20px;
+  }
+  .settingsTitle > img {
+    display: none;
+  }
+  .securityIdentity {
+    font-size: 0.94rem;
+  }
+  .passwordLine {
+    align-items: start;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .sessionSection li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 12px;
+    align-items: start;
+    padding: 16px 0;
+  }
+  .browserSymbol {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .browserSymbol svg {
+    width: 21px;
+  }
+  .sessionDetails h3 {
+    gap: 6px;
+    font-size: 0.98rem;
+  }
+  .sessionDetails p {
+    font-size: 0.86rem;
+  }
+  .security .revoke {
+    grid-column: 2;
+    margin: 0;
+    justify-self: start;
+  }
+  .sessionActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .security .securityDialog {
+    padding: 22px 18px 10px;
+  }
+  .security .settingAction {
+    padding-inline: 10px;
+  }
+}

@@ -15,6 +15,7 @@ Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [
 | From the root | Effect |
 | --- | --- |
 | `node -v` and `pnpm -v` | Expect v26.15.1 and 11.29.1 |
+| `node tools/resources.ts install` | Preflight the project store, dependencies and cache before installation. See [operation budgets](RESOURCE_STRATEGY.md) |
 | `pnpm install --frozen-lockfile` | Install reviewed versions, with dependency scripts disabled in workspace settings |
 | `pnpm dev` | Watch the API and serve hot web updates with it at <http://127.0.0.1:5173/> |
 | `pnpm typecheck` | Validate contracts, API, web, tools and tests |
@@ -25,6 +26,6 @@ Choose the exact [Node LTS](https://nodejs.org/dist/v26.15.1/) in `.nvmrc` and [
 | `pnpm check` | Run all read-only quality checks, tests and builds in sequence |
 | `pnpm audit` | Query registry advisories separately. Report network failures as unknown |
 
-No dotenv files are read. [The example](../../.env.example) documents the listener port. Use `API_PORT=5174 pnpm dev` in a POSIX shell if the default port is occupied. Valid ports are decimal 1024–65535. Stop with Ctrl+C. The watcher restarts the API for TypeScript changes in apps/api/src or packages/contracts/src. Vite rebuilds client code and styles. The browser replaces the entry module in the current document and can reset React state. Reload for HTML shell changes or if EventSource is unavailable. Restart for configuration changes or after a failed startup. Open `/diagnostics` for database-independent health checks. `/` and `/signup` use the [local account database](DATABASE_DEVELOPMENT.md). After a build, `node apps/api/dist/main.js` runs just the health API in this installed workspace. Stop the development process first or select a different port.
+No dotenv files are read. [The example](../../.env.example) documents the listener port. Use `API_PORT=5174 pnpm dev` in a POSIX shell if the default port is occupied. Valid ports are decimal 1024–65535. Stop with Ctrl+C. The watcher restarts the API for TypeScript changes in apps/api/src or packages/contracts/src. Vite rebuilds client code and styles. The browser replaces the entry module in the current document and can reset React state. Reload for HTML shell changes or if EventSource is unavailable. Restart for configuration changes or after a failed startup. Open `/diagnostics` for database-independent health checks. At most eight live update streams are accepted. Close unused tabs and reload if disconnected. `/`, `/signup` and `/security` use the [local account database](DATABASE_DEVELOPMENT.md). After a build, `node apps/api/dist/main.js` runs just the health API in this installed workspace. Stop the development process first or select a different port.
 
 A local run needs loopback socket access. If denied, run in an authorized local terminal. Never widen the bind address. Keep credentials and participant data out of this prototype. See [Stage 1 decisions](../architecture/decisions/ADR-0004-frontend-and-backend.md) for deployment gaps.

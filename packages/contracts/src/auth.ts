@@ -47,10 +47,123 @@ export function passwordProblem(value: string) {
 }
 
 export type Credentials = { email: string; password: string };
+export const securityActions = [
+  "revoke",
+  "revoke-others",
+  "revoke-all",
+  "change-password",
+] as const;
+export type SecurityAction = (typeof securityActions)[number];
+export type SecurityInput = { currentPassword: string } & (
+  | { action: "revoke"; reference: string }
+  | { action: "revoke-others" | "revoke-all" }
+  | { action: "change-password"; newPassword: string }
+);
+const reference = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+export function securityInput(action: SecurityAction, body: unknown): SecurityInput | null {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    !("currentPassword" in body) ||
+    !Object.hasOwn(body, "currentPassword") ||
+    typeof body.currentPassword !== "string" ||
+    !body.currentPassword ||
+    !fits(body.currentPassword)
+  )
+    return null;
+  const currentPassword = body.currentPassword;
+  const n = Object.keys(body).length;
+  if (
+    action === "revoke" &&
+    n === 2 &&
+    "reference" in body &&
+    Object.hasOwn(body, "reference") &&
+    typeof body.reference === "string" &&
+    reference.test(body.reference)
+  )
+    return { action, currentPassword, reference: body.reference };
+  if (
+    action === "change-password" &&
+    n === 2 &&
+    "newPassword" in body &&
+    Object.hasOwn(body, "newPassword") &&
+    typeof body.newPassword === "string"
+  )
+    return { action, currentPassword, newPassword: body.newPassword };
+  if ((action === "revoke-others" || action === "revoke-all") && n === 1)
+    return { action, currentPassword };
+  return null;
+}
+
+export type BrowserSession = {
+  reference: string;
+  current: boolean;
+  created: number;
+  activity: number;
+  expires: number;
+};
+export type SessionList = {
+  state: "sessions";
+  email: string;
+  verified: boolean;
+  truncated: boolean;
+  sessions: BrowserSession[];
+};
+function timestamp(n: unknown): n is number {
+  return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000;
+}
+export function isSessionList(x: unknown): x is SessionList {
+  if (
+    !x ||
+    typeof x !== "object" ||
+    Object.keys(x).length !== 5 ||
+    !("state" in x) ||
+    x.state !== "sessions" ||
+    !("email" in x) ||
+    typeof x.email !== "string" ||
+    canonicalEmail(x.email) !== x.email ||
+    !("verified" in x) ||
+    typeof x.verified !== "boolean" ||
+    !("truncated" in x) ||
+    typeof x.truncated !== "boolean" ||
+    !("sessions" in x) ||
+    !Array.isArray(x.sessions) ||
+    !x.sessions.length ||
+    x.sessions.length > 50 ||
+    (x.truncated && x.sessions.length !== 50)
+  )
+    return false;
+  const seen = new Set<string>();
+  for (const [i, s] of x.sessions.entries()) {
+    if (
+      !s ||
+      typeof s !== "object" ||
+      Array.isArray(s) ||
+      Object.keys(s).length !== 5 ||
+      typeof s.reference !== "string" ||
+      !reference.test(s.reference) ||
+      seen.has(s.reference) ||
+      s.current !== (i === 0) ||
+      !timestamp(s.created) ||
+      !timestamp(s.activity) ||
+      !timestamp(s.expires) ||
+      s.created > s.activity ||
+      s.activity >= s.expires ||
+      s.expires !== Math.min(s.created + 43200000, s.activity + 1800000)
+    )
+      return false;
+    seen.add(s.reference);
+  }
+  return true;
+}
 export type AuthState =
   | { state: "guest"; csrf: string }
   | { state: "signed_in"; csrf: string; email: string; verified: boolean };
 const failures = [
+  "expired",
+  "missing_session",
+  "password_unchanged",
   "invalid_email",
   "password_size",
   "password_short",
@@ -64,7 +177,8 @@ const failures = [
   "invalid_type",
 ] as const;
 export type AuthFailure = (typeof failures)[number];
-export type AuthResult = AuthState | { state: "registered" } | { error: AuthFailure };
+export type AuthResult =
+  AuthState | SessionList | { state: "updated" } | { state: "registered" } | { error: AuthFailure };
 
 export function isCredentials(x: unknown): x is Credentials {
   return (
@@ -86,7 +200,8 @@ export function isAuthResult(x: unknown): x is AuthResult {
   const size = Object.keys(x).length;
   if ("error" in x) return size === 1 && failures.some((v) => v === x.error);
   if (!("state" in x)) return false;
-  if (x.state === "registered") return size === 1;
+  if (x.state === "registered" || x.state === "updated") return size === 1;
+  if (x.state === "sessions") return isSessionList(x);
   if (!("csrf" in x) || typeof x.csrf !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(x.csrf))
     return false;
   if (x.state === "guest") return size === 2;

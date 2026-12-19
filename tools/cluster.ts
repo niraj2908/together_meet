@@ -6,7 +6,6 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
-  statfsSync,
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
@@ -19,6 +18,7 @@ import {
   privatePath,
 } from "../apps/api/src/database/config.ts";
 import { Database } from "../apps/api/src/database/pool.ts";
+import { dbSpace } from "./resources.ts";
 
 const bin = resolve(".cache/postgres/native/bin");
 
@@ -145,7 +145,8 @@ function bootstrap(env: Environment) {
 // Existing clusters predate the issuer. Provision the login only during
 // explicit migration, outside application startup. No credential on argv.
 export async function ensureIssuer(env: Environment) {
-  await status(env);
+  const bytes = await status(env);
+  dbSpace("db-migrate", directory(env), BigInt(bytes));
   const path = resolve(directory(env), "issuer");
   const query = (text: string) =>
     postgresTool(env, "psql", ["-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1"], text);
@@ -207,17 +208,12 @@ export async function status(env: Environment) {
 
 export async function start(env: Environment) {
   const host = directory(env);
-  const disk = statfsSync(".");
-  const hosted =
-    process.platform === "linux" &&
-    process.env.GITHUB_ACTIONS === "true" &&
-    process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
-    process.env.GITHUB_WORKSPACE === process.cwd();
-  if (disk.bavail * disk.bsize < (hosted ? 2 : 15.5) * 1024 ** 3)
-    throw new DatabaseError("insufficient_disk");
+  const fresh = !existsSync(host);
+  const running = !fresh && existsSync(resolve(host, "data/postmaster.pid"));
+  if (!running) dbSpace(fresh ? "db-init" : "db-start", host);
   if (postgresTool(env, "postgres", ["--version"]) !== "postgres (PostgreSQL) 18.7")
     throw new DatabaseError("unexpected_postgres_version");
-  const fresh = !existsSync(host);
+  if (running) return status(env);
   if (fresh) create(env);
   checkStorage(env);
   if (!existsSync(resolve(host, "data/postmaster.pid"))) {

@@ -12,13 +12,27 @@ export class DatabaseError extends Error {
   }
 }
 
+export function clusterName(
+  environment: Environment,
+  trial: string | undefined,
+  optIn: string | undefined,
+) {
+  if (trial === undefined) return environment;
+  if (environment !== "test" || optIn !== "isolated" || !/^[0-9a-f]{16}$/.test(trial))
+    throw new DatabaseError("invalid_test_instance");
+  return `trial-${trial}`;
+}
+
 export function directory(environment: Environment) {
   if (
     (environment !== "dev" && environment !== "test") ||
     Object.keys(process.env).some((k) => /^(PG[A-Z_]+|DATABASE_URL|NODE_PG_FORCE_NATIVE)$/.test(k))
   )
     throw new DatabaseError("conflicting_database_environment");
-  const path = resolve(".local-data", environment);
+  const path = resolve(
+    ".local-data",
+    clusterName(environment, process.env.TM_DB_TRIAL, process.env.TM_DB_TEST),
+  );
   if (Buffer.byteLength(path) > 88 || /[\s,'\\]/.test(path))
     throw new DatabaseError("unsupported_socket_path");
   return path;

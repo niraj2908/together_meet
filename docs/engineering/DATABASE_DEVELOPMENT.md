@@ -4,9 +4,10 @@ Use the [pinned workspace runtime](DEVELOPMENT_WORKFLOW.md) from the physical re
 
 ## Build once
 
-Check `df -h .` first. Keep 15 GiB available. Budget an extra GiB for local compilation and each initial cluster's growth. Require existing [build tools](https://www.postgresql.org/docs/18/install-requirements.html) including C compiler, GNU make, Flex, Bison, zlib headers, tar, curl and shasum. Do not run as root. The [build script](../../tools/build-postgres.sh) fetches the [18.7 source](https://www.postgresql.org/ftp/source/v18.7/) over HTTPS, verifies the pinned SHA-256 before extraction, and [builds](https://www.postgresql.org/docs/18/install-make.html) with two jobs under ignored `.cache/postgres`. ICU and readline are disabled for this UUID-based experiment. Repeating verifies the archive and tool versions. It does not update an existing installation. Review binary provenance, patch changes and data compatibility before a future upgrade.
+Use the [resource policy](RESOURCE_STRATEGY.md). A cold build checks the PostgreSQL destination before download. Existing verified installations can be reused. Startup checks the cluster, data and WAL destinations. Migration also budgets for the measured database size. Require existing [build tools](https://www.postgresql.org/docs/18/install-requirements.html) including C compiler, GNU make, Flex, Bison, zlib headers, tar, curl and shasum. Do not run as root. The [build script](../../tools/build-postgres.sh) fetches the [18.7 source](https://www.postgresql.org/ftp/source/v18.7/) over HTTPS, verifies the pinned SHA-256 before extraction, and [builds](https://www.postgresql.org/docs/18/install-make.html) with two jobs under ignored `.cache/postgres`. ICU and readline are disabled for this UUID-based experiment. Repeating verifies the archive and tool versions. It does not update an existing installation. Review binary provenance, patch changes and data compatibility before a future upgrade.
 
 ```sh
+node tools/resources.ts install
 pnpm install --frozen-lockfile
 pnpm db:build
 pnpm db:up dev
@@ -20,9 +21,22 @@ Every command after build requires exactly `dev` or `test`. First start initiali
 
 ### Account development
 
-On existing clusters, `pnpm db:migrate dev` provisions a distinct guarded `tm_issuer` login with a local mode-0600 secret and applies pending migrations through 0005. `pnpm db:verify dev` checks the grants. Use `pnpm dev` with `TM_DB_TEST` unset while the dev cluster runs. Use disposable synthetic addresses and unique test passwords only. Account rows persist across stops. Do not copy data, credential files or verifier backups into source control. For browser checks only, use `TM_DB_TEST=isolated pnpm dev` against a separately migrated test cluster. Any other explicit selector fails startup. Stop that listener before running the destructive test drill.
+On existing clusters, `pnpm db:migrate dev` provisions a distinct guarded `tm_issuer` login with a local mode-0600 secret and applies pending migrations through 0006. `pnpm db:verify dev` checks the grants. Use `pnpm dev` with `TM_DB_TEST` unset while the dev cluster runs. Use disposable synthetic addresses and unique test passwords only. Account rows persist across stops. Do not copy data, credential files or verifier backups into source control. For browser checks only, use `TM_DB_TEST=isolated pnpm dev` against a separately migrated test cluster. Any other explicit selector fails startup. Stop that listener before running the destructive test drill.
+
+To retire expired sessions, run `pnpm db:clean-sessions dev` on the verified local cluster or specify `test` for isolated fixtures. This is an explicit maintenance operation with no HTTP endpoint or daemon. Each invocation processes at most 16 candidates, committing one candidate at a time. It skips busy accounts, rechecks expiry under lock, clears the digest and fences affected meeting devices. The count can be zero while accounts are busy. Rerun later to catch skipped work or revoked rows whose last room reference was retired. No account, credential, meeting or invalidation history is deleted.
 
 ## Disposable integration trial
+
+By default these commands use `.local-data/test`. **To preserve an existing test cluster**, open a dedicated shell and run the following before the sequence. Check that the generated destination is unused. Keep both variables in that shell through shutdown. Exit it before development. The optional suffix accepts exactly 16 lowercase hexadecimal characters, only with `test` and explicit isolation. The same private-directory and server identity checks still apply.
+
+```sh
+export TM_DB_TEST=isolated
+TM_DB_TRIAL="$(node -p 'require("node:crypto").randomBytes(8).toString("hex")')" || exit 1
+export TM_DB_TRIAL
+test ! -e ".local-data/trial-$TM_DB_TRIAL" || exit 1
+```
+
+Run the following in the chosen shell. A fresh trial consumes a separate cluster. Prefer reusing a designated disposable test instance when its synthetic contents may be replaced.
 
 ```sh
 pnpm db:up test

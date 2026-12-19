@@ -1,5 +1,13 @@
 # Engineering progress
 
+## Stage 2.2C-1R · 2026-12-19
+
+[Resource review](docs/reports/STAGE_02_2C_1R_RESOURCE_EFFICIENCY.md) replaces the blanket disk reserve with operation budgets, measures allocation, bounds development updates and defers diagnostics and settings JavaScript. Migration 0006 and restricted grants verified on isolated PostgreSQL and development. On-disk `pnpm check`, the database suite, Chrome flows and audit passed locally. [Adaptive client plans](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md) still require physical-device and infrastructure trials.
+
+## Stage 2.2C-1 · 2026-12-19
+
+From `11a2f6f`, [account security](docs/reports/STAGE_02_2C_1_ACCOUNT_SECURITY.md) adds browser session management, password changes with atomic sign-out and bounded manual session cleanup. Email verification and production transport remain open. The isolated PostgreSQL and Chrome checks passed. The initial storage blocker was resolved in 2.2C-1R.
+
 ## Stage 2.2B · 2026-12-18
 
 Started from `9903ea4`. [Local account authentication](docs/reports/STAGE_02_2B_AUTHENTICATION.md) adds PostgreSQL registration, Argon2id sign-in, session restoration and logout under a restricted issuer. Chrome exercised the UI against the test cluster. Email ownership remains unverified. Production transport, recovery and provider integration remain gated.

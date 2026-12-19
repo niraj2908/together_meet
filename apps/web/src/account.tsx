@@ -1,86 +1,14 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import {
-  canonicalEmail,
-  isAuthResult,
-  passwordProblem,
-  type AuthFailure,
-  type AuthResult,
-  type AuthState,
-} from "@together/contracts";
+import { lazy, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import { canonicalEmail, passwordProblem, type AuthState } from "@together/contracts";
+import { call, errors, Icon, routeUnavailable, type Action } from "./account-ui.tsx";
+import { flushSync } from "react-dom";
 
-const errors: Record<AuthFailure, string> = {
-  invalid_email: "Enter a valid email address.",
-  password_short: "Use at least 15 characters.",
-  password_common: "Choose a less common passphrase.",
-  password_size: "Use a password of at most 1,024 UTF-8 bytes.",
-  invalid_credentials: "The email or password is incorrect.",
-  limited: "Too many attempts. Wait a minute and try again.",
-  bad_request: "Check your email and password and try again.",
-  forbidden: "This page expired. Refresh to continue.",
-  invalid_type: "Please refresh and try again.",
-  body_too_large: "Your entry is too long.",
-  unavailable: "The local server is unavailable. Please try again.",
-};
-
-const paths = {
-  sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
-  moon: "M20.8 14.3A9.1 9.1 0 0 1 9.7 3.2a9.2 9.2 0 1 0 11.1 11.1Z",
-  mail: "M5 4.5h14q2.5 0 2.5 2.5v10q0 2.5-2.5 2.5H5q-2.5 0-2.5-2.5V7q0-2.5 2.5-2.5Zm-2 2L12 13l9-6.5",
-  lock: "M5 10a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM8 9V7a4 4 0 1 1 8 0v2m-4 5v2",
-  eye: "M1.5 12q10.5-15.4 21 0-10.5 15.4-21 0m13.5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
-  hide: "M3 3l18 18M9.6 5.1C14 4 19 6.6 22 12l-3 4m-3 2C11 21 5 18 2 12l3.4-4.1M10 10a3 3 0 0 0 4 4",
-  arrow: "M4 12h15m-6-6 6 6-6 6",
-  out: "M10 4H5a2 2 0 0 0-2 2v12q0 2 2 2h5m-1-8h12m-5-5 5 5-5 5",
-  check: "M4 12l5 5 11-11",
-};
-function Icon({ name }: { name: keyof typeof paths }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="21"
-      height="21"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={paths[name]} />
-    </svg>
-  );
-}
-
-type Action = "login" | "register" | "logout" | "session";
-async function call(
-  action: Action,
-  signal: AbortSignal,
-  csrf?: string,
-  payload?: unknown,
-): Promise<AuthResult> {
-  const response = await fetch(`/api/v1/auth/${action}`, {
-    cache: "no-store",
-    credentials: "same-origin",
-    mode: "same-origin",
-    redirect: "error",
-    referrerPolicy: "same-origin",
-    signal,
-    ...(csrf
-      ? {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-csrf-token": csrf },
-          body: JSON.stringify(payload ?? {}),
-        }
-      : {}),
-  });
-  const result: unknown = await response.json();
-  if (!isAuthResult(result) || response.ok === "error" in result) throw new Error();
-  return result;
-}
+const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
 
 export function Account() {
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   const [signup, setSignup] = useState(location.pathname === "/signup");
+  const [settings, setSettings] = useState(location.pathname === "/security");
   const [session, setSession] = useState<AuthState | null>(null);
   const [busy, setBusy] = useState<Action | null>("session");
   const [shown, setShown] = useState(false);
@@ -136,6 +64,7 @@ export function Account() {
         }
         return;
       }
+      if (result.state === "sessions" || result.state === "updated") throw new Error();
       if (password.current) password.current.value = "";
       setShown(false);
       if (result.state === "registered") {
@@ -145,7 +74,14 @@ export function Account() {
           "If this address was available, your account is ready. Sign in with your password.",
         );
       } else {
-        if (result.state === "signed_in" || action === "logout") {
+        if (result.state === "guest" && location.pathname === "/security") {
+          history.replaceState(null, "", "/");
+          setSettings(false);
+          setNotice(errors.expired);
+        } else if (
+          (result.state === "signed_in" && location.pathname !== "/security") ||
+          action === "logout"
+        ) {
           history.replaceState(null, "", "/");
           setSignup(false);
         }
@@ -175,26 +111,34 @@ export function Account() {
       current.current = null;
       setSession(null);
       setSignup(location.pathname === "/signup");
+      setSettings(location.pathname === "/security");
       refresh();
     };
     const resume = (e: PageTransitionEvent) => {
       if (e.persisted) back();
     };
+    const hide = () => {
+      current.current?.abort();
+      current.current = null;
+      flushSync(() => setSession(null));
+    };
     refresh();
+    window.addEventListener("pagehide", hide);
     window.addEventListener("popstate", back);
     window.addEventListener("pageshow", resume);
     return () => {
       current.current?.abort();
       current.current = null;
+      window.removeEventListener("pagehide", hide);
       window.removeEventListener("popstate", back);
       window.removeEventListener("pageshow", resume);
     };
   }, []);
   useEffect(() => {
-    document.title = `${title} · Together Meet`;
-  }, [title]);
+    document.title = `${settings ? "Account security" : title} · Together Meet`;
+  }, [title, settings]);
   useEffect(() => {
-    if (session?.state !== "signed_in") return;
+    if (session?.state !== "signed_in" || settings) return;
     const check = () => {
       if (!document.hidden) refresh();
     };
@@ -204,7 +148,7 @@ export function Account() {
       document.removeEventListener("visibilitychange", check);
       clearInterval(timer);
     };
-  }, [session]);
+  }, [session, settings]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -217,6 +161,29 @@ export function Account() {
     if (problem && (signup || problem === "password_size"))
       return showError(errors[problem], "password");
     void run(signup ? "register" : "login", { email: address, password: secret });
+  }
+  if (settings && session?.state === "signed_in") {
+    return (
+      <Security
+        auth={session}
+        dark={dark}
+        toggle={() => setDark(!dark)}
+        leave={(guest, message) => {
+          history.replaceState(null, "", "/");
+          setSettings(false);
+          setSignup(false);
+          setSession(guest ?? null);
+          if (guest) {
+            setNotice(message ?? "");
+            focusTitle();
+          } else {
+            void run("session").then(() => {
+              if (message) setNotice(message);
+            });
+          }
+        }}
+      />
+    );
   }
   const message = feedback && (
     <p className="authError" id="auth-error" role="alert">
@@ -274,6 +241,18 @@ export function Account() {
               <button
                 type="button"
                 className="primary"
+                disabled={!!busy}
+                onClick={() => {
+                  history.pushState(null, "", "/security");
+                  setSettings(true);
+                }}
+              >
+                <Icon name="lock" />
+                Account security
+              </button>
+              <button
+                type="button"
+                className="signOut"
                 disabled={!!busy}
                 onClick={() => void run("logout")}
               >

@@ -1,5 +1,5 @@
 import Fastify, { type FastifyReply } from "fastify";
-import { health } from "@together/contracts";
+import { health, securityActions } from "@together/contracts";
 import { host } from "./config.ts";
 import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
 
@@ -50,7 +50,7 @@ export function createApp(auth?: LocalAuth) {
     const acceptsJson =
       auth &&
       request.method === "POST" &&
-      ["register", "login", "logout"].some(
+      ["register", "login", "logout", ...securityActions].some(
         (name) => request.routeOptions.url === `${prefix}/${name}`,
       );
     if (

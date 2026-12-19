@@ -41,7 +41,8 @@ process.once("SIGTERM", stop);
 try {
   for (const directory of ["apps/api/src", "packages/contracts/src"]) {
     watch(directory, { recursive: true, signal: controller.signal }, (_, file) => {
-      if (file && !file.endsWith(".ts")) return;
+      // During teardown the replacement child will read the latest sources.
+      if (restarting || (file && !file.endsWith(".ts"))) return;
       clearTimeout(debounce);
       debounce = setTimeout(() => {
         restarting = true;

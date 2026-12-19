@@ -10,10 +10,12 @@ Keep raw recordings, candidate data, model weights, local dumps and credentials 
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/web/src` | Account screens at `/` and `/signup`, diagnostics at `/diagnostics`, capability checks and cancellation-aware readiness client. Browser types only |
+| `apps/web/src` | Account screens at `/` and `/signup`, [security settings](../../apps/web/src/security.tsx) at `/security`, diagnostics at `/diagnostics`, capability checks and cancellation-aware readiness client. Browser types only |
 | `apps/api/src` | Fastify factory, process configuration, lifecycle and API-only entry point. Node types only |
 | `packages/contracts/src` | Closed health and authentication payloads and exact runtime matching. Both apps import the package root. No platform dependencies |
 | `tools/watch.ts` and `tools/dev.ts` | Supervise the loopback process and serve watched Vite outputs. The dev-only client in `apps/web/src/hot.ts` consumes asset notifications |
+| `tools/resources.ts` and `tools/resource-report.ts` | Destination-specific preflight and metadata-only footprint reporting. See [resource strategy](../engineering/RESOURCE_STRATEGY.md) |
+| `apps/web/src/diagnostics.tsx` and `apps/web/src/security.tsx` | On-demand views. The account shell checks session state before loading settings |
 | `tests` and `tests/integration` | Unit, dependency boundary, network and process verification |
 | `.github/workflows/check.yml` | Read-only CI on main pushes and pull requests targeting main |
 

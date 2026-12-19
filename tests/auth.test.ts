@@ -5,6 +5,8 @@ import {
   canonicalEmail,
   isAuthResult,
   isCredentials,
+  isSessionList,
+  securityInput,
   passwordProblem,
 } from "../packages/contracts/src/index.ts";
 import { budget, cookie } from "../apps/api/src/auth.ts";
@@ -58,6 +60,36 @@ test("closed auth contracts reject extra authority and unexpected session values
       account: 1,
     }),
   );
+});
+test("session contracts are bounded and reject extra secrets or authority", () => {
+  const reference = "f1bb9726-b36c-4867-8eee-06c214232b1e";
+  const currentPassword = randomBytes(20).toString("hex");
+  const item = { reference, created: 10, activity: 20, expires: 1800020, current: true };
+  const list = {
+    state: "sessions",
+    verified: false,
+    email: "demo@example.invalid",
+    sessions: [item],
+    truncated: false,
+  };
+  assert.ok(isSessionList(list));
+  for (const sessions of [
+    [],
+    [{ ...item, current: false }],
+    [{ ...item, digest: "" }],
+    [{ ...item, expires: 10 }],
+    [item, { ...item, current: false }],
+    Array(51).fill(item),
+  ])
+    assert.ok(!isAuthResult({ ...list, sessions }));
+  assert.ok(!isAuthResult({ ...list, account: reference }));
+  assert.ok(securityInput("revoke", { reference, currentPassword }));
+  assert.ok(!securityInput("revoke", { reference, currentPassword, role: "host" }));
+  assert.ok(
+    !securityInput("change-password", { currentPassword, newPassword: [], account: reference }),
+  );
+  assert.ok(!securityInput("revoke-all", { reference, currentPassword }));
+  assert.ok(!securityInput("revoke-others", { currentPassword: "" }));
 });
 test("host-only HTTPS cookie and bounded temporary throttling", () => {
   const https = cookie("https", "sid", "", 0);

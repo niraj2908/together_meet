@@ -3,7 +3,8 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import type { TestContext } from "node:test";
-import { isAuthResult } from "../../packages/contracts/src/index.ts";
+import { isAuthResult, isSessionList } from "../../packages/contracts/src/index.ts";
+import { login } from "../../apps/api/src/database/accounts.ts";
 import { createApp } from "../../apps/api/src/app.ts";
 import { prefix } from "../../apps/api/src/auth.ts";
 import { DatabaseError } from "../../apps/api/src/database/config.ts";
@@ -59,6 +60,11 @@ export async function authenticationTests(t: TestContext, owner: Database, runti
         !body.includes("salt"),
     );
     const result: unknown = JSON.parse(body);
+    assert.ok(isAuthResult(result));
+    assert.ok(
+      !body.includes(password) &&
+        !/verifier|digest|accountId|handle|password_credential/.test(body),
+    );
     const cookies = response.headers.getSetCookie();
     const pair = cookies.find((v) => !v.includes("Max-Age=0"))?.split(";")[0] ?? "";
     const token = pair.split("=")[1];
@@ -308,6 +314,117 @@ export async function authenticationTests(t: TestContext, owner: Database, runti
         assert.equal(issuer.busy, 0);
       },
     );
+    async function signIn(address = email) {
+      const issued = await login(issuer, address, password);
+      assert.ok(issued);
+      const cookie = `tm-local-account=${SessionHandle.parameter(issued.handle).toString("base64url")}`;
+      const { result } = await request("session", cookie);
+      assert.ok("state" in result && result.state === "signed_in");
+      const list = async () => {
+        const response = await request("sessions", cookie);
+        assert.ok(isSessionList(response.result));
+        assert.equal(response.result.email, address);
+        assert.ok(
+          !response.body.includes(issued.info.device) &&
+            !response.body.includes(issued.info.account),
+        );
+        return response.result.sessions;
+      };
+      return {
+        cookie,
+        list,
+        csrf: result.csrf,
+        id: issued.info.device,
+        post: (op: string, body: unknown) => request(op, cookie, result.csrf, body),
+      };
+    }
+    await t.test(
+      "session ownership, strict mutations, other sessions and global sign-out",
+      async () => {
+        const a = await signIn(),
+          b = await signIn(),
+          outsider = await signIn(email.replace("+test", "+other"));
+        const all = await a.list();
+        assert.equal(all.length, 2);
+        assert.ok(all[0]?.current && !all[1]?.current);
+        assert.equal(all[1]?.reference, (await b.list())[0]?.reference);
+        const one = { currentPassword: password, reference: all[1]?.reference };
+        const proof = { currentPassword: password };
+        assert.equal((await request("sessions")).status, 401);
+        for (const csrf of ["", outsider.csrf]) {
+          assert.equal((await request("revoke", a.cookie, csrf, one)).status, 403);
+        }
+        for (const origin of ["", "https://wrong.invalid"]) {
+          assert.equal((await request("revoke", a.cookie, a.csrf, one, { origin })).status, 403);
+        }
+        for (const body of [
+          { ...one, reference: "bad" },
+          { ...one, account: randomUUID() },
+          { ...one, admin: true },
+          proof,
+        ]) {
+          assert.equal((await a.post("revoke", body)).status, 400);
+        }
+        assert.equal((await outsider.post("revoke", one)).status, 404);
+        assert.equal(
+          (await a.post("revoke", { ...proof, reference: all[0]?.reference })).status,
+          404,
+        );
+        assert.equal(
+          (await a.post("revoke", { ...one, currentPassword: `${password}?` })).status,
+          401,
+        );
+        assert.equal((await a.post("revoke", one)).status, 200);
+        assert.equal((await a.post("revoke", one)).status, 404);
+        assert.equal((await request("sessions", b.cookie)).status, 401);
+        assert.equal((await b.post("revoke-all", proof)).status, 401);
+        const c = await signIn(),
+          d = await signIn();
+        assert.equal((await a.post("revoke-others", proof)).status, 200);
+        assert.equal((await a.list()).length, 1);
+        for (const client of [c, d])
+          assert.equal((await request("sessions", client.cookie)).status, 401);
+        const last = await signIn();
+        assert.equal((await a.post("revoke-all", proof)).status, 200);
+        for (const client of [a, last])
+          assert.equal((await request("sessions", client.cookie)).status, 401);
+        assert.ok((await outsider.list()).length);
+      },
+    );
+    await t.test("password policy, proof, NFC, atomic invalidation and fresh login", async () => {
+      const address = email.replace("+test", "+other");
+      const a = await signIn(address),
+        b = await signIn(address);
+      const newPassword = ` nueva e\u0301 🌊 ${randomBytes(24).toString("hex")}`;
+      const body = { currentPassword: password, newPassword };
+      const change = (p: unknown) => a.post("change-password", p);
+      assert.equal((await request("change-password", a.cookie, "", body)).status, 403);
+      assert.equal((await change({ ...body, verified: true })).status, 400);
+      assert.equal((await change({ ...body, currentPassword: `${password}?` })).status, 401);
+      assert.equal((await change({ ...body, newPassword: "short" })).status, 400);
+      assert.equal((await change({ ...body, newPassword: "🌊".repeat(257) })).status, 400);
+      assert.equal((await change({ ...body, newPassword: password.normalize("NFC") })).status, 400);
+      const done = await change(body);
+      assert.equal(done.status, 200);
+      assert.ok(
+        !done.body.includes(newPassword) && "state" in done.result && done.result.state === "guest",
+      );
+      for (const client of [a, b])
+        assert.equal((await request("sessions", client.cookie)).status, 401);
+      const p = await guest();
+      const attempt = (secret: string) =>
+        request("login", p.cookie, p.csrf, { email: address, password: secret });
+      assert.equal((await attempt(password)).status, 401);
+      assert.equal((await attempt(newPassword.normalize("NFC"))).status, 200);
+      const expired = await signIn();
+      await sql(
+        owner,
+        "UPDATE tm.account_session SET issued=issued-1800000,activity=activity-1800000 WHERE id=$1",
+        [expired.id],
+      );
+      assert.equal((await request("sessions", expired.cookie)).status, 401);
+      assert.equal((await expired.post("change-password", body)).status, 401);
+    });
   } finally {
     await app.close();
     await issuer.close();
@@ -317,15 +434,17 @@ export async function authenticationTests(t: TestContext, owner: Database, runti
 export async function offlineAuth() {
   const app = createApp({ environment: "test", port: 5173 });
   try {
-    const reply = await app.inject({
-      url: `${prefix}/session`,
-      headers: {
-        host: "127.0.0.1:5173",
-        cookie: `tm-local-account=${randomBytes(32).toString("base64url")}`,
-      },
-    });
-    assert.equal(reply.statusCode, 503);
-    assert.deepEqual(reply.json(), { error: "unavailable" });
+    for (const path of ["session", "sessions"]) {
+      const reply = await app.inject({
+        url: `${prefix}/${path}`,
+        headers: {
+          host: "127.0.0.1:5173",
+          cookie: `tm-local-account=${randomBytes(32).toString("base64url")}`,
+        },
+      });
+      assert.equal(reply.statusCode, 503);
+      assert.deepEqual(reply.json(), { error: "unavailable" });
+    }
   } finally {
     await app.close();
   }
