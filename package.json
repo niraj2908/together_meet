@@ -16,6 +16,7 @@
     "db:status": "node tools/database.ts status",
     "db:migrate": "node tools/database.ts migrate",
     "db:verify": "node tools/database.ts verify",
+    "db:clean-meetings": "node tools/database.ts clean-meetings",
     "db:clean-sessions": "node tools/database.ts clean-sessions",
     "test:db": "node --conditions=source --test --test-concurrency=1 tests/database/trial.test.ts",
     "build": "node tools/resources.ts build && tsc -p packages/contracts && tsc -p apps/api && vite build apps/web",

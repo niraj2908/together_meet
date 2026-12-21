@@ -26,23 +26,28 @@ async function main() {
     console.log(env, "stopped");
     return;
   }
-  if (command === "clean-sessions") {
+  if (command === "clean-sessions" || command === "clean-meetings") {
+    const meetings = command === "clean-meetings";
     dbSpace("db-clean", directory(env));
-    const issuer = new Database(env, "issuer");
+    const maintenance = new Database(env, meetings ? "migration" : "issuer");
     try {
       let count = 0;
       while (count < 16) {
-        const changed = await issuer.transaction(async (c) => {
-          const { rows } = await c.query("SELECT tm.clean_one_session() AS changed");
+        const changed = await maintenance.transaction(async (c) => {
+          const { rows } = await c.query(
+            meetings
+              ? "SELECT tm.clean_instant() AS changed"
+              : "SELECT tm.clean_one_session() AS changed",
+          );
           if (typeof rows[0]?.changed !== "boolean") throw new DatabaseError("invalid_cleanup");
           return rows[0].changed;
         });
         if (!changed) break;
         count++;
       }
-      console.log(env, "sessions retired", count);
+      console.log(env, meetings ? "meetings closed or purged" : "sessions retired", count);
     } finally {
-      await issuer.close();
+      await maintenance.close();
     }
     return;
   }
@@ -68,8 +73,9 @@ async function main() {
             AND CASE WHEN current_user='tm_runtime' THEN
             has_function_privilege('tm.command(uuid,uuid,integer,text,uuid,integer,uuid,uuid,bytea)','EXECUTE')
             AND has_function_privilege('tm.session_action(text,bytea,bytea,uuid)','EXECUTE')
+            AND has_function_privilege('tm.instant(text,bytea,bytea,bytea,text,uuid,integer,bytea,bytea)','EXECUTE')
             AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-              AND has_function_privilege(oid,'EXECUTE'))=2
+              AND has_function_privilege(oid,'EXECUTE'))=3
             ELSE current_user='tm_issuer'
               AND has_function_privilege('tm.enroll(text,bytea,bytea)','EXECUTE')
               AND has_function_privilege('tm.password_for(text)','EXECUTE')

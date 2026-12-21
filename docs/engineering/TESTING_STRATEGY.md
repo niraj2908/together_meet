@@ -26,6 +26,8 @@ For account checks use the [isolated cluster](DATABASE_DEVELOPMENT.md) and `TM_D
 
 For account security, use two isolated browser contexts for one synthetic account and a third identity for API ownership denials. Check the next protected request after revocation, back navigation, every password transition and sign-out scope. [SQL tests](../../tests/database/security.ts) use independent transactions and blocking observations to order competing login and password changes. Verify cleanup rollback and skipped busy accounts inside the isolated trial only.
 
+[Instant meeting tests](../../tests/database/instant.ts) run inside the guarded database trial. Test-only principals cover both mailbox states. Use independent transactions, observed lock waits, transaction-local clock changes rolled back with fixtures and explicit queue and seat counts. For the [two-profile browser workflow](DEVELOPMENT_WORKFLOW.md), mask link fields and codes before capture, verify no cross-origin traffic and remove only the owned profiles.
+
 ## Stage 2.1 persistence
 
 Use the [database runbook](DATABASE_DEVELOPMENT.md) separately from `pnpm check`. Tests require a real marked test cluster and explicitly fail when unavailable. The [barrier](../../tests/database/fixtures.ts) holds a write, waits for a separate observer to see the waiting backend blocked by that exact holder, and releases or rolls back. Check distinct seats and leak counts after settlement. Race both orders, exercise a room-independent transaction, cross a deadline and interrupt delivery after commit.

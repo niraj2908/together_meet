@@ -14,6 +14,12 @@ Assets include live media, room authority, device control, code, candidate recor
 | Supply-chain compromise | Review lockfile, scripts, provenance and advisories. Rebuild a known revision | Upstream compromise may precede alerts |
 | Relay abuse or room flooding | Expire credentials, limit creation by account, network and room, reserve quotas and reject replay | Distributed abuse can deny legitimate access |
 
+## Instant meeting boundaries
+
+A forwarded locator can draw unwanted requests. Keep links in fragments, strip immediately, validate exact origin and shape, require an explicit protected POST and return the same unavailable result for failed lookups. A shared network can exhaust the [local quota](SESSION_SECURITY.md). Single-process limits and one database bucket need distributed review before public traffic. Clipboard history, screen capture, hostile extensions and compromised loopback services remain risks.
+
+Losing a restricted host credential requires abandoning that room. Close active rooms on loss of control contact, fence sponsored hosts on logout and deny old membership revisions. Recovery excludes all room and invitation rows. Monitor purge latency and stale admission failures without logging locators or account identifiers.
+
 ## Incident procedure
 
 The maintainer triages scope and affected rooms, disables risky issuance, revokes grants and isolates affected components. Preserve minimal redacted evidence with restricted access and expiry. Rotate exposed secrets, identify affected users, assess notification duties and coordinate private disclosure. Restore from a validated clean state, reapply deletions, test the original failure and record corrective actions before reopening. See [reporting](../../SECURITY.md).

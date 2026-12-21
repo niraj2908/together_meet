@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 500" fill="none">
+ <defs>
+  <clipPath id="bay"><circle cx="280" cy="247" r="205"/></clipPath>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#91d5f1"/><stop offset=".42" stop-color="#d6f3f2"/><stop offset=".7" stop-color="#fff2cf"/>
+  </linearGradient>
+  <linearGradient id="sea" x2=".2" y2="1">
+   <stop stop-color="#99ebdb"/><stop offset=".4" stop-color="#2dbbbd"/><stop offset="1" stop-color="#057198"/>
+  </linearGradient>
+  <linearGradient id="deep" x2=".9" y2=".6">
+   <stop stop-color="#2fc0c3"/><stop offset="1" stop-color="#045580"/>
+  </linearGradient>
+  <linearGradient id="pane" x1=".1" y1="0" x2=".72" y2="1">
+   <stop stop-color="#e8fcff"/><stop offset=".09" stop-color="#83defb"/><stop offset=".47" stop-color="#139bd4"/><stop offset=".9" stop-color="#05639d"/><stop offset="1" stop-color="#0ca3c6"/>
+  </linearGradient>
+  <linearGradient id="edge" x2=".24" y2="1">
+   <stop stop-color="white"/><stop offset=".47" stop-color="#c2faff" stop-opacity=".52"/><stop offset=".8" stop-color="#034e8a" stop-opacity=".8"/><stop offset="1" stop-color="#7be7f7"/>
+  </linearGradient>
+  <linearGradient id="mint" x2=".35" y2="1">
+   <stop stop-color="#dafff7"/><stop offset=".3" stop-color="#54e1c1"/><stop offset=".85" stop-color="#028984"/><stop offset="1" stop-color="#04b1a7"/>
+  </linearGradient>
+  <linearGradient id="shine" x2=".05" y2="1">
+   <stop stop-color="white" stop-opacity=".62"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+ </defs>
+ <g clip-path="url(#bay)">
+  <path fill="url(#sky)" d="M50 30h460v440H50z"/>
+  <circle cx="384" cy="175" r="65" fill="#fff7db"/>
+  <path d="M57 251Q138 207 180 233T303 260L480 233V340H57" fill="#80c7c3"/>
+  <path d="M300 282c87-11 102-84 203-83v92" fill="#4b9aaa"/>
+  <path d="M447 266q31-34 60-39v56h-61" fill="#247994"/>
+  <path fill="url(#sea)" d="M60 269h435v200H60z"/>
+  <path d="M65 288q88 28 183 7t260-13M225 332q48-17 152-13t120-10" stroke="#cbffec" stroke-width="2"/>
+  <path fill="url(#deep)" d="M57 307c140-42 210 123 442 21v133H57"/>
+  <path d="M70 330c104-68 245 129 426 11M95 366q117-44 228 28t179-9" stroke="#87e3df" stroke-width="2"/>
+  <path d="M127 431c103 0 156-48 224-62 55-12 96-6 134 8l-20 89H121" fill="#03577e" fill-opacity=".72"/>
+  <g stroke="#edfffa" stroke-width="3" stroke-linecap="round">
+   <path d="M371 281h31m8 4h6m-61 11h44m-31 12h26m-59 8h46m-21 9h11m9 7h8M170 358h18m13 8h30m-83-12h8"/>
+  </g>
+ </g>
+ <path d="M156 108q15-5 24 8 4-16 22-17m24-26q9-2 14 5 3-9 13-10" stroke="#145975" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+ <g transform="rotate(9 359 251)">
+  <path d="M312 174h99q56 0 56 53v28q0 30-26 45l8 31q2 10-8 5l-49-28h-80q-52 0-52-50v-32q0-52 52-52" fill="url(#mint)" stroke="url(#edge)" stroke-width="5"/>
+  <path d="M315 180h97q49 0 49 47v13q-69-27-193 14v-25q0-49 47-49" fill="url(#shine)"/>
+  <g fill="#f1fff7"><circle cx="345" cy="242" r="10"/><circle cx="380" cy="242" r="10"/><circle cx="415" cy="242" r="10"/></g>
+ </g>
+ <g transform="rotate(-9 219 220)">
+  <rect x="99" y="146" width="234" height="178" rx="57" fill="#00416c" opacity=".18"/>
+  <rect x="98" y="134" width="234" height="178" rx="57" fill="url(#pane)" fill-opacity=".96" stroke="url(#edge)" stroke-width="6"/>
+  <rect x="105" y="141" width="220" height="163" rx="51" stroke="#f3ffff" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M107 195q0-52 54-52h115q46 0 47 49-107-14-216 60" fill="url(#shine)"/>
+  <path d="M174 182h41q22 0 22 22v38q0 22-22 22h-41q-22 0-22-22v-38q0-22 22-22m73 28 28-17q7-4 7 5v50q0 10-8 5l-27-17Z" fill="#064971" opacity=".24" transform="translate(0 5)"/>
+  <path d="M174 182h41q22 0 22 22v38q0 22-22 22h-41q-22 0-22-22v-38q0-22 22-22m73 28 28-17q7-4 7 5v50q0 10-8 5l-27-17Z" fill="#f2ffff"/>
+ </g>
+ <path d="M73 202q-20 19-31 44c-30 85 370 161 463 43q24-32-19-59" stroke="#51bdc2" stroke-width="2" stroke-opacity=".68"/>
+ <circle cx="48" cy="237" r="13" fill="url(#mint)"/><circle cx="503" cy="290" r="9" fill="url(#pane)"/>
+ <path d="M473 109q2 21 21 22-19 3-21 23-3-20-21-23 18-2 21-22M96 364q2 15 15 17-13 2-15 17-3-15-16-17 13-2 16-17" fill="#13aaa6"/>
+</svg>

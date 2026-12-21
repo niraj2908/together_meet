@@ -62,6 +62,14 @@ test("development origin serves the client, rejects a second process and release
   assert.equal(page.status, 200);
   assert.match(String(page.headers.get("content-security-policy")), /connect-src 'self'/);
   const html = await page.text();
+  for (const method of ["GET", "HEAD"]) {
+    const preview = await fetch(`${origin}/join`, { method });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("cache-control"), "no-store");
+    assert.equal(preview.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(preview.headers.get("set-cookie"), null);
+    assert.equal(await preview.text(), method === "GET" ? html : "");
+  }
   const script = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(script);
   const asset = await fetch(origin + script);
@@ -71,6 +79,7 @@ test("development origin serves the client, rejects a second process and release
   assert.doesNotMatch(code, /sensitive-fixture|@fastify|node:fs|\/@fs\/|__VITE_PRELOAD__/);
   assert.ok(!code.includes(process.cwd()));
   assert.ok(!code.includes("Sign out other sessions"), "settings must load on demand");
+  assert.ok(!code.includes("Copy invitation text"), "meetings must load on demand");
   assert.ok(!code.includes("Backend connected"), "diagnostics must load on demand");
   const denied = await fetch(`${origin}/__updates`, {
     headers: { origin: "https://example.org", accept: "text/event-stream" },

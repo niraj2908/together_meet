@@ -1,3 +1,4 @@
+export * from "./instant.ts";
 export * from "./auth.ts";
 
 export const health = {

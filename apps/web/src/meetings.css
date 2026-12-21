@@ -1,0 +1,325 @@
+.account .temporary {
+  display: flex;
+  margin-inline: auto;
+}
+.account.meetings {
+  display: flex;
+  flex-direction: column;
+  padding: max(1.55rem, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right))
+    max(2rem, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+}
+.meetBar,
+.meetStage {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.meetBar .brandBar {
+  flex: 1;
+}
+.meetBar details {
+  position: relative;
+}
+.meetBar summary {
+  min-width: 4.5rem;
+  border: var(--border);
+  background: var(--foam);
+  color: var(--ink);
+  border-radius: 2rem;
+  gap: 0.25rem;
+}
+.meetBar summary::-webkit-details-marker {
+  display: none;
+}
+.meetMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  background: var(--field);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+  border: var(--border);
+  border-radius: var(--radius);
+  width: min(90vw, 20rem);
+  z-index: var(--foreground);
+}
+.meetMenu p,
+.shareLine p {
+  font-size: var(--small);
+  color: var(--hint);
+}
+.meetMenu p {
+  border-bottom: var(--border);
+  padding-bottom: var(--gap);
+  margin-bottom: var(--gap-sm);
+}
+.meetMenu button {
+  display: flex;
+  justify-content: start;
+  width: 100%;
+}
+.meetMenu .signOut {
+  margin: 0;
+}
+.meetStage {
+  flex: 1;
+  justify-content: space-between;
+  padding: clamp(2rem, 6vh, 5rem) 3% clamp(3rem, 10vh, 7rem);
+  gap: 3%;
+}
+.meetCopy {
+  flex: 1;
+  min-width: 0;
+  max-width: 33rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+  justify-items: start;
+}
+.meetCopy h1 {
+  font-size: clamp(2.25rem, 4.2vw, 3.55rem);
+  line-height: 1.12;
+  letter-spacing: -0.038em;
+  text-wrap: balance;
+}
+.meetCopy h1:has(span) {
+  font-size: clamp(2.9rem, 5vw, 4.6rem);
+}
+.meetCopy h1 span {
+  color: var(--jade);
+}
+.meetCopy .lead {
+  font-size: clamp(1.07rem, 1.46vw, 1.25rem);
+  color: var(--hint);
+  max-width: 36ch;
+  line-height: 1.55;
+}
+.meetCopy .primary,
+.meetCopy .outline,
+.meetCopy .joinButton {
+  min-height: var(--control);
+  width: auto;
+  padding-inline: 1.25rem;
+}
+.meetCopy .newMeeting {
+  margin-top: var(--gap-sm);
+  min-width: 12.5rem;
+}
+.meetCopy .joinForm {
+  margin: 0;
+  display: flex;
+  width: 100%;
+  gap: 0.625rem;
+  max-width: 29rem;
+}
+.joinForm .inputWrap {
+  flex: 1;
+  min-width: 0;
+}
+.meetCopy .outline,
+.meetCopy .joinButton {
+  border: var(--border);
+  background: var(--field);
+}
+.meetCopy .joinButton {
+  color: var(--jade);
+  background: var(--wash);
+  border-color: transparent;
+}
+.meetCopy .outline:hover,
+.meetCopy .joinButton:hover {
+  border-color: currentColor;
+}
+.meetCopy .stop {
+  color: var(--danger);
+}
+.meetCopy .context,
+.kicker {
+  display: flex;
+  gap: var(--gap-sm);
+  color: var(--hint);
+  font-size: var(--small);
+  align-items: flex-start;
+}
+.context svg {
+  margin-top: 0.1rem;
+}
+.kicker {
+  align-items: center;
+  color: var(--jade);
+  font-weight: 620;
+}
+.meetArt {
+  width: 49%;
+  max-width: 37rem;
+  height: auto;
+  display: block;
+}
+.meetActions,
+.shareLine {
+  display: flex;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.shareBox {
+  width: 100%;
+  padding: var(--gap-sm) var(--gap);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.shareLine {
+  justify-content: space-between;
+  border-bottom: var(--border);
+  padding-block: var(--gap-sm);
+  gap: var(--gap-xs);
+}
+.shareBox .code {
+  font-family: ui-monospace, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.03em;
+}
+.shareBox [role="status"] {
+  color: var(--jade);
+  font-size: var(--small);
+  margin-left: 0.75rem;
+}
+.shareBox label,
+.shareBox textarea {
+  display: block;
+  font: inherit;
+  width: 100%;
+  font-size: var(--small);
+}
+.shareBox textarea {
+  background: var(--paper);
+  color: var(--ink);
+  padding: var(--gap-sm);
+  border-radius: 0.5rem;
+  height: 7rem;
+  resize: vertical;
+}
+.meetings .securityDialog::backdrop {
+  background: color-mix(in srgb, var(--shade) 52%, transparent);
+}
+.meetings .dialogActions {
+  margin-top: var(--gap-lg);
+}
+@media (max-width: 900px) {
+  .meetStage {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.75rem;
+    padding: clamp(2rem, 7svh, 5rem) 0 0;
+  }
+  .meetCopy {
+    width: min(100%, 30rem);
+    flex: none;
+  }
+  .meetArt {
+    width: min(84%, 24rem);
+  }
+  .meetCopy h1:has(span) {
+    font-size: clamp(2.42rem, 10.4vw, 3.5rem);
+  }
+  .meetBar {
+    gap: 0.5rem;
+  }
+  .meetBar summary {
+    min-width: var(--target);
+  }
+  .meetBar summary svg + svg {
+    display: none;
+  }
+  .meetBar .wordmark {
+    font-size: clamp(1rem, 4.7vw, 1.3rem);
+    gap: 0.4rem;
+  }
+}
+@media (max-width: 520px) {
+  .account.meetings {
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+  .meetStage {
+    justify-content: flex-start;
+  }
+  .meetCopy .primary,
+  .meetActions,
+  .meetCopy .outline {
+    width: 100%;
+  }
+  .meetActions {
+    gap: 0.625rem;
+    justify-content: space-between;
+  }
+  .meetCopy .joinButton {
+    padding-inline: 1rem;
+  }
+  .meetCopy .joinButton svg {
+    display: none;
+  }
+  .joinForm .inputWrap {
+    padding-inline-start: 0.7rem;
+    gap: 0.5rem;
+  }
+  .meetCopy:has(.kicker) + .meetArt {
+    width: min(62%, 14rem);
+  }
+}
+@media (max-width: 355px) {
+  .joinForm .inputWrap svg {
+    display: none;
+  }
+  .meetBar .wordmark img {
+    width: 1.6em;
+  }
+  .meetBar .brandBar {
+    gap: 0.25rem;
+  }
+  .meetBar .wordmark {
+    font-size: 0.96rem;
+  }
+}
+
+@media (min-width: 901px) {
+  .meetStage:has(.shareBox, .authError) {
+    padding-block: 1.75rem;
+  }
+  .meetCopy:has(.shareBox, .authError) {
+    gap: 0.75rem;
+  }
+}
+@media (max-height: 760px) and (min-width: 901px) {
+  .meetings:has(.shareBox) {
+    padding-block: 1rem;
+  }
+  .meetStage:has(.shareBox) {
+    padding-block: 1rem 0;
+  }
+  .meetCopy:has(.shareBox) {
+    gap: 0.5rem;
+  }
+  .meetCopy:has(.shareBox) h1 {
+    font-size: 2.4rem;
+  }
+  .meetCopy:has(.shareBox) .lead {
+    font-size: 1.08rem;
+    max-width: none;
+  }
+  .shareLine {
+    padding-block: 0.25rem;
+  }
+}
+@media (max-width: 520px) {
+  .meetStage:has(.shareBox) {
+    padding-top: 1.75rem;
+  }
+  .meetCopy:has(.shareBox) {
+    gap: 0.75rem;
+  }
+}

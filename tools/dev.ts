@@ -91,11 +91,11 @@ async function diagnostics() {
     return reply.type("text/event-stream").send(stream);
   });
 
-  for (const path of ["/", "/signup", "/security", "/diagnostics"])
-    app.get(path, async (_request, reply) =>
+  for (const path of ["/", "/join", "/signup", "/security", "/diagnostics"])
+    app.get(path, { exposeHeadRoute: path === "/join" }, async (_request, reply) =>
       reply
         .type("text/html; charset=utf-8")
-        .header("referrer-policy", "same-origin")
+        .header("referrer-policy", path === "/join" ? "no-referrer" : "same-origin")
         .header(
           "content-security-policy",
           "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

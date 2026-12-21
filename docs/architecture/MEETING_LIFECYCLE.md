@@ -71,7 +71,11 @@ The diagram shows normal paths and explicit blocks. Additionally allow withdrawa
 
 ## Proposed PostgreSQL operation for the last seat
 
-Stage 2.1 implements the active-room subset in the [transaction protocol](TRANSACTION_PROTOCOL.md) and [schema](DATABASE_SCHEMA.md). Fixture creation pre-binds the host. With no media to drain, terminal transitions can finalize directly. Admission, attach, grace, waiting expiry and capacity run on database time. Full scheduling, ownership changes, unlock, handoff, external cutoff, queue quotas and independent transport leases remain design requirements.
+Stage 2.1 implements the active-room subset in the [transaction protocol](TRANSACTION_PROTOCOL.md) and [schema](DATABASE_SCHEMA.md). Fixture creation pre-binds the host. With no media to drain, terminal transitions can finalize directly. Admission, attach, grace, waiting expiry and capacity run on database time. Full scheduling, ownership changes, unlock, handoff, external cutoff, distributed quotas and independent transport leases remain design requirements.
+
+[Stage 2.3A](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) creates and opens an instant lobby in one transaction. The unseated owner starts once through the authenticated control page. Its device occupies seat one immediately. The active page checks status every 20 seconds while visible. The same authorized device can resume before 60 seconds from last contact. At equality, the next locked observation closes the room. A suspended page, navigation away or an outage can therefore end the meeting. This local lease approximates disconnection until signaling exists. No status read extends account or anonymous idle time.
+
+A request validates and enters Waiting atomically. Withdrawal, invalidation and timeout retire unresolved membership to Left with a higher revision. A new request requires a fresh key. One invitation supports 100 new requests, independently of the queue cap and the seat ceiling. Approval and redemption remain confined to the isolated admission trial. No connection to media is implied.
 
 Use [Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html) on one primary and one checked-out client. All writers, including lock, invite revocation, cleanup, retries and breakout moves, must share the protocol. Revoke direct mutation privileges outside that path.
 

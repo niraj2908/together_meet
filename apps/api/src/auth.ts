@@ -1,6 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   canonicalEmail,
+  meetingActions,
+  meetingPath,
+  meetingInput,
   isAuthResult,
   isCredentials,
   passwordProblem,
@@ -11,6 +14,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
+import { instant } from "./database/instant.ts";
 import { Database } from "./database/pool.ts";
 import { SessionHandle, sessions } from "./database/sessions.ts";
 
@@ -21,9 +25,14 @@ const key = (value: string) => createHash("sha256").update(value).digest("hex");
 type Mode = "loopback" | "https";
 function names(mode: Mode) {
   const base = mode === "https" ? "__Host-tm-" : "tm-local-";
-  return { sid: `${base}account`, pre: `${base}pre` };
+  return { host: `${base}host`, sid: `${base}account`, pre: `${base}pre` };
 }
-export function cookie(mode: Mode, purpose: "sid" | "pre", value: string, seconds: number) {
+export function cookie(
+  mode: Mode,
+  purpose: "sid" | "pre" | "host",
+  value: string,
+  seconds: number,
+) {
   return `${names(mode)[purpose]}=${value}; Max-Age=${seconds}; Path=/; HttpOnly; SameSite=Lax${mode === "https" ? "; Secure" : ""}`;
 }
 function readCookie(req: FastifyRequest, name: string) {
@@ -156,7 +165,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const cookieNames = (h.cookie ?? "").split(";").map((v) => v.trim().split("=")[0]);
       if (
         ambiguous ||
-        [cookies.sid, cookies.pre].some(
+        [cookies.sid, cookies.pre, cookies.host].some(
           (k) => cookieNames.indexOf(k) !== cookieNames.lastIndexOf(k),
         ) ||
         req.url !== req.routeOptions.url ||
@@ -172,10 +181,12 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         h["content-encoding"] !== undefined
       )
         return send(reply, 415, { error: "invalid_type" });
-      if (Number(h["content-length"] ?? 0) > limit)
+      if (Number(h["content-length"] ?? 0) > (req.url.startsWith(meetingPath) ? 512 : limit))
         return send(reply, 413, { error: "body_too_large" });
-      const authenticated = req.url !== `${prefix}/register` && req.url !== `${prefix}/login`;
       const sid = readCookie(req, cookies.sid);
+      const authenticated = req.url.startsWith(meetingPath)
+        ? sid !== undefined
+        : req.url !== `${prefix}/register` && req.url !== `${prefix}/login`;
       const binding = authenticated ? sid : readCookie(req, cookies.pre);
       const header = h["x-csrf-token"];
       const expected = binding
@@ -192,6 +203,46 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         return send(reply, 403, { error: "forbidden" });
     });
 
+    const creates = budget();
+    const joins = budget();
+    const invitations = budget();
+    for (const action of meetingActions) {
+      routes.post(meetingPath + action, { bodyLimit: 512 }, async (req, reply) => {
+        if (!meetingInput(action, req.body)) return send(reply, 400, { error: "bad_request" });
+        const sid = readCookie(req, cookies.sid);
+        const account = SessionHandle.parse(sid);
+        const pre = sid === undefined ? SessionHandle.parse(readCookie(req, cookies.pre)) : null;
+        if (!pre && !account) return send(reply, 401, { error: "expired" });
+        if (
+          ((action === "create" || action === "restricted") &&
+            !creates(sid ?? "loopback", performance.now())) ||
+          (action === "invite" && !invitations(sid ?? "loopback", performance.now())) ||
+          (action === "join" && !joins(sid ?? "loopback", performance.now()))
+        )
+          return send(reply, 429, { error: "limited" });
+        runtime ??= new Database(options.environment);
+        const { result, issued } = await instant(
+          runtime,
+          { account, pre, host: SessionHandle.parse(readCookie(req, cookies.host)) },
+          action,
+          req.body,
+        );
+        if (issued)
+          reply.header(
+            "set-cookie",
+            cookie(mode, "host", SessionHandle.parameter(issued).toString("base64url"), 3600),
+          );
+        const status =
+          "error" in result
+            ? result.error === "expired"
+              ? 401
+              : result.error === "limited"
+                ? 429
+                : 404
+            : 200;
+        return reply.code(status).send(result);
+      });
+    }
     routes.get(`${prefix}/session`, async (req, reply) => {
       const value = readCookie(req, cookies.sid);
       const handle = SessionHandle.parse(value);
@@ -284,6 +335,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         }
         if (!result) return send(reply, 401, { error: "invalid_credentials" });
         proofs.delete(id);
+        const identity = await profile(accounts(), result.handle);
+        if (!identity) return send(reply, 401, { error: "expired" });
         const sid = SessionHandle.parameter(result.handle).toString("base64url");
         reply.header("set-cookie", cookie(mode, "pre", "", 0));
         reply.header(
@@ -297,8 +350,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         );
         return send(reply, 200, {
           state: "signed_in",
-          email,
-          verified: false,
+          ...identity,
           csrf: proof(`sid:${sid}`),
         });
       });

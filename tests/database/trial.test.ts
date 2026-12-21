@@ -22,6 +22,7 @@ import {
 } from "./fixtures.ts";
 import { sessionTests } from "./sessions.ts";
 import { authenticationTests, offlineAuth } from "./auth.ts";
+import { instantTests } from "./instant.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
 
@@ -61,7 +62,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0007_bad.sql",
+        name: "0008_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -215,6 +216,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   await sessionTests(t, owner, app);
   await authenticationTests(t, owner, app);
   await securityTests(t, owner, app);
+  await instantTests(t, owner, app);
 
   await t.test("A and B · last seat both orders and duplicate principal", async () => {
     const times: number[] = [];

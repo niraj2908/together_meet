@@ -1,6 +1,6 @@
 # PostgreSQL admission schema
 
-Stage 2.1 exercises a narrow slice of the [identity model](IDENTITY_MODEL.md) on a single primary. Only the test operator creates already-started rooms and synthetic principals. No route can create a meeting. Only the separate account tables hold email and password verifier data. No meeting names, network identifiers or content are needed. UUIDs here are internal references. Public links and proofs of device possession are separate future concerns.
+Stage 2.1 exercises a narrow slice of the [identity model](IDENTITY_MODEL.md) on a single primary. Only the test operator creates already-started rooms and synthetic principals. [Migration 0007](../../apps/api/migrations/0007_instant_meetings.sql) adds instant rooms through the local runtime. Only the separate account tables hold email and password verifier data. No meeting names, network identifiers or content are needed. UUIDs here are internal references. Public locators are separate from device credentials.
 
 ```mermaid
 erDiagram
@@ -56,6 +56,14 @@ erDiagram
 | `guard.identity` and `history.versions` | Operator-owned cluster identity and ordered checksum ledger. Recreate these from trusted local setup and reviewed files for disaster recovery |
 
 Checks tie holds to states, issuer, ticket and expiry. [The protocol](TRANSACTION_PROTOCOL.md) enforces valid transitions, authorization, distinct seat count and time under the root lock. A privileged fixture writer could bypass those commands. Application credentials have no direct table access. Multiple devices share one subject. Detecting the same human with a brand-new guest identity remains unresolved.
+
+## Instant rooms
+
+[0007](../../apps/api/migrations/0007_instant_meetings.sql) retains the room root, membership, unique host, device fences, per-person invitation and waiting deadline. A nullable start represents an unstarted lobby. The transition trigger allows one start. A public reference, creation key, quota anchor, optional restricted grant digest, revision, control contact, host activity and closure time belong to the same room. Unique indexes cover the public reference, creator and request key, and one open room per creator.
+
+- `tm.share` stores one unrevoked registered-audience link per room with separate unique SHA-256 lookups, issue time, two expiry bounds and a capped use count. `tm.invite.source` binds an applicant’s grant to that room’s share.
+- `tm.request_receipt` binds session and operation key to locator digest, room, person and revision. Closure deletes receipts. A deferred trigger checks expiry before commit.
+- `tm.lookup_failure` holds only session UUID and database time for one bounded local network bucket. A join or maintenance evicts old samples. No room contents or client metadata enter these tables.
 
 ## Data lifetime
 

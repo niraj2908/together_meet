@@ -1,5 +1,5 @@
 import { lazy, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { canonicalEmail, passwordProblem, type AuthState } from "@together/contracts";
+import { canonicalEmail, parseLocator, passwordProblem, type AuthState } from "@together/contracts";
 import {
   BrandBar,
   call,
@@ -12,10 +12,21 @@ import {
 } from "./account-ui.tsx";
 import { flushSync } from "react-dom";
 
+const Meetings = lazy(() => import("./meetings.tsx").catch(routeUnavailable));
+function takeInvitation() {
+  if (location.pathname !== "/join") return null;
+  const value = parseLocator(location.href, location.origin);
+  history.replaceState(null, "", "/join");
+  return value ?? "";
+}
+// Strip fragments before React renders, session bootstrap or development reloads.
+let initialInvitation = takeInvitation();
 const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
 
 export function Account() {
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  const [invitation, setInvitation] = useState<string | null>(initialInvitation);
+  const [temporary, setTemporary] = useState(false);
   const [signup, setSignup] = useState(location.pathname === "/signup");
   const [settings, setSettings] = useState(location.pathname === "/security");
   const [session, setSession] = useState<AuthState | null>(null);
@@ -28,11 +39,7 @@ export function Account() {
   const email = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
   const title =
-    session?.state === "signed_in"
-      ? "You're signed in"
-      : signup
-        ? "Create account"
-        : "Welcome back";
+    session?.state === "signed_in" ? "Meetings" : signup ? "Create account" : "Welcome back";
   const focusTitle = () => requestAnimationFrame(() => heading.current?.focus());
   function showError(message: string, target = "") {
     setFeedback(message);
@@ -92,6 +99,12 @@ export function Account() {
           history.replaceState(null, "", "/");
           setSignup(false);
         }
+        if (action === "session" && session?.state === "signed_in" && result.state === "guest")
+          setNotice(errors.expired);
+        if (action === "logout") {
+          setInvitation(null);
+          setTemporary(false);
+        }
         setSession(result);
       }
       if (action !== "session") focusTitle();
@@ -115,7 +128,10 @@ export function Account() {
     if (!current.current) void run("session");
   });
   useEffect(() => {
+    initialInvitation = null;
     const back = () => {
+      setInvitation(takeInvitation());
+      setTemporary(false);
       current.current?.abort();
       current.current = null;
       setSession(null);
@@ -195,6 +211,33 @@ export function Account() {
       />
     );
   }
+  if (session && (session.state === "signed_in" || temporary)) {
+    return (
+      <Meetings
+        key={session.state === "signed_in" ? session.email : "anonymous"}
+        auth={session}
+        dark={dark}
+        toggle={() => setDark(!dark)}
+        invitation={invitation}
+        clear={() => setInvitation(null)}
+        security={() => {
+          history.pushState(null, "", "/security");
+          setSettings(true);
+        }}
+        leave={() => {
+          if (session.state === "guest") {
+            setTemporary(false);
+            focusTitle();
+          } else void run("logout");
+        }}
+        refresh={() => {
+          setSession(null);
+          void run("session");
+        }}
+        signingOut={busy === "logout"}
+      />
+    );
+  }
   const pending = busy === "login" || busy === "register";
   return (
     <div className="account" data-dark={dark}>
@@ -225,50 +268,6 @@ export function Account() {
                 </button>
               </>
             )
-          ) : session.state === "signed_in" ? (
-            <>
-              <div className="confirmation glass">
-                <Icon name="check" />
-              </div>
-              <h1 ref={heading} tabIndex={-1}>
-                You're signed in
-              </h1>
-              <p className="address">
-                <Icon name="user" />
-                <bdi>{session.email}</bdi>
-              </p>
-              {!session.verified && (
-                <div className="verification">
-                  <Icon name="mail" />
-                  <div>
-                    <strong>Email unverified</strong>
-                    <p>Email verification isn’t available in this local version.</p>
-                  </div>
-                </div>
-              )}
-              <Feedback message={feedback} />
-              <button
-                type="button"
-                className="primary"
-                disabled={!!busy}
-                onClick={() => {
-                  history.pushState(null, "", "/security");
-                  setSettings(true);
-                }}
-              >
-                <Icon name="shield" />
-                Account security
-              </button>
-              <button
-                type="button"
-                className="textAction signOut"
-                disabled={!!busy}
-                onClick={() => void run("logout")}
-              >
-                <Icon name="out" />
-                {busy === "logout" ? "Signing out…" : "Sign out"}
-              </button>
-            </>
           ) : (
             <>
               <h1 ref={heading} tabIndex={-1} key={title}>
@@ -277,7 +276,11 @@ export function Account() {
               <p className="intro">
                 {signup
                   ? "Use your email to join Together Meet."
-                  : "Sign in to your Together Meet account."}
+                  : invitation !== null
+                    ? invitation
+                      ? "Sign in to request entry to this meeting."
+                      : "This invitation is incomplete. Ask for a new link."
+                    : "Sign in to your Together Meet account."}
               </p>
               {notice && (
                 <p className="notice" role="status">
@@ -358,6 +361,16 @@ export function Account() {
                   {signup ? "Sign in" : "Create account"}
                 </a>
               </p>
+              {!signup && invitation === null && (
+                <button
+                  type="button"
+                  className="textAction temporary"
+                  disabled={!!busy}
+                  onClick={() => setTemporary(true)}
+                >
+                  Host without an account <Icon name="arrow" />
+                </button>
+              )}
             </>
           )}
         </main>

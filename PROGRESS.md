@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.3A · 2026-12-22
+
+[Instant meetings and invitations](docs/reports/STAGE_02_3A_MEETING_FOUNDATION.md) adds the meeting homepage, restricted one-room hosting, verified-owner checks, link and code sharing, pending account requests, cancellation and closure. Migration 0007 reuses the session and admission boundaries. Approval, guest attendance and media remain outside this stage.
+
 ## Stage 2.2C-2 · 2026-12-19
 
 [Authentication and settings design](docs/reports/STAGE_02_2C_2_DESIGN_SYSTEM.md) builds on `a52767e` with shared controls, local password feedback, responsive artwork and expandable session times. The [design system](docs/design/DESIGN_SYSTEM.md) documents the tokens and interaction rules. Local checks passed with 41 unit, two loopback and 28 isolated PostgreSQL tests. Chrome evidence awaits human visual review. Authentication, session lifetime and database policies are unchanged.

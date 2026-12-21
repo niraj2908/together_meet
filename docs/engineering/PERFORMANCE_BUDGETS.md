@@ -14,6 +14,8 @@ Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinn
 
 [Stage 2.2C-2](../reports/STAGE_02_2C_2_DESIGN_SYSTEM.md) measured 73,759 B of initial JavaScript and 82,853 B for initial static assets with Node gzip. The 2,453 B increase over 1R pays for shared form feedback, icons, responsive styling and accessible states. Keep settings and diagnostics scripts deferred. Preserve the single watched stylesheet until a measured benefit justifies a change to development asset updates.
 
+[Stage 2.3A](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) measured 74,539 B initial JavaScript and 84,651 B initial static gzip with the same method. The 780 B script and 1,798 B total increases cover fragment handling, navigation, icons and shared CSS. The 4,383 B meeting script and 1,492 B tide illustration load on demand. A local Chrome cold sign-in observed 277,114 transferred bytes and nine requests including development traffic. Script-managed storage remained empty.
+
 Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).
 
 ## Workstation and service
