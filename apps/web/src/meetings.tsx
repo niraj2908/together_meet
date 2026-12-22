@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   groupCode,
   meetingPath,
@@ -15,7 +15,54 @@ import { BrandBar, Feedback, Icon } from "./account-ui.tsx";
 
 import { useLive, sendControl } from "./live.ts";
 import { Participants, Remaining, time } from "./participants.tsx";
+const DevicePreview = lazy(() =>
+  import("./device-preview.tsx").catch(() => ({
+    default: ({ close }: { close: () => void }) => (
+      <div role="alert">
+        Preview couldn’t load. You can still join.{" "}
+        <button type="button" onClick={close}>
+          Dismiss
+        </button>
+      </div>
+    ),
+  })),
+);
+function initials(label: string) {
+  const words = label.split(" ");
+  const parts = words.length > 1 ? [words[0], words.at(-1)] : words;
+  const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter() : null;
+  return parts
+    .map((word) => {
+      if (!word) return "";
+      return graphemes?.segment(word).containing(0)?.segment ?? Array.from(word)[0];
+    })
+    .join("")
+    .toLocaleUpperCase();
+}
+
+function DeviceCheck({ label, waitingAvatar }: { label: string; waitingAvatar: string }) {
+  const [avatar, setAvatar] = useState("");
+  return (
+    <>
+      <button
+        type="button"
+        className="textAction deviceOpen"
+        aria-haspopup="dialog"
+        onClick={() => setAvatar(waitingAvatar || initials(label))}
+      >
+        <Icon name="video" />
+        Check camera and mic
+      </button>
+      {avatar && (
+        <Suspense fallback={<span role="status">Loading device preview…</span>}>
+          <DevicePreview avatar={avatar} close={() => setAvatar("")} />
+        </Suspense>
+      )}
+    </>
+  );
+}
 type Props = {
+  settingsOpen: boolean;
   guestEntry: boolean;
   inRoom: (value: boolean) => void;
   auth: AuthState;
@@ -206,12 +253,14 @@ export default function Meetings({
   clear,
   guestEntry,
   inRoom,
+  settingsOpen,
 }: Props) {
   type Action = MeetingAction | "guest";
   type Input = MeetingBody & { name?: string };
   const live = useLive(auth.csrf, invitation === null, refresh, guestEntry);
   const { view, ended, checked } = live;
   const [name, setName] = useState("");
+  const [waitingAvatar, setWaitingAvatar] = useState("");
   const [invite, setInvite] = useState<(Invitation & { codeUntil: number | null }) | null>(null);
   const [text, setText] = useState(invitation ? `${location.origin}/join#${invitation}` : "");
   const [error, setError] = useState(invitation === "" ? invalid : "");
@@ -243,6 +292,7 @@ export default function Meetings({
   const title = ended ?? view?.status ?? (checked ? "home" : "checking");
   useEffect(() => {
     if (title !== "checking") heading.current?.focus();
+    if (title !== "checking" && title !== "waiting") setWaitingAvatar("");
     if (ended) {
       setDialog(null);
       setInvite(null);
@@ -308,6 +358,7 @@ export default function Meetings({
         setInvite({ reference: result.reference, code: result.code, codeUntil: result.codeUntil });
       if (op === "revoke") setInvite(null);
       setText("");
+      if (op === "guest" && body.name) setWaitingAvatar(initials(body.name));
       setName("");
       clear();
       if ("room" in result) live.open(result.room);
@@ -687,6 +738,22 @@ export default function Meetings({
                 )}
               </>
             )}
+            {checked &&
+              !dialog &&
+              !settingsOpen &&
+              !ended &&
+              !pending &&
+              !offline &&
+              !live.lost &&
+              (!view || view.status === "owner" || view.status === "waiting") && (
+                <DeviceCheck
+                  key={title}
+                  waitingAvatar={guestEntry && title === "waiting" ? waitingAvatar : ""}
+                  label={
+                    anonymous ? (guestEntry ? (guestName(name) ?? "G") : "H") : auth.email.charAt(0)
+                  }
+                />
+              )}
             {feedback}
           </div>
           <img className="meetArt" src={new URL("./tide.svg", import.meta.url).href} alt="" />

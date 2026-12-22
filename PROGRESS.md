@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.3C · 2026-12-22
+
+[Local device preview](docs/reports/STAGE_02_3C_DEVICE_PREVIEW.md) adds independent camera and microphone checks, an input meter and a speaker test before entry. Admission continues even during a permission prompt. The synthetic Chrome and PostgreSQL checks passed. Physical-device checks and meeting media delivery remain open.
+
 ## Stage 2.3B · 2026-12-22
 
 [Guest admission and moderation](docs/reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) adds room-bound guest sessions, a live waiting room, control connections, bulk and individual moderation, lock, recovery and consent-based verified co-host delegation. Migration 0008 extends the existing transactional admission protocol. Real media, public service and production identity verification remain out of scope.

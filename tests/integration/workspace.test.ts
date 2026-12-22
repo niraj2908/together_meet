@@ -61,10 +61,24 @@ test("development origin serves the client, rejects a second process and release
   const page = await fetch(origin);
   assert.equal(page.status, 200);
   assert.match(String(page.headers.get("content-security-policy")), /connect-src 'self'/);
+  const previewPolicy =
+    "camera=(self), microphone=(self), speaker-selection=(self), display-capture=(), geolocation=()";
+  assert.equal(page.headers.get("permissions-policy"), previewPolicy);
+  for (const path of ["/signup", "/security", "/host", "/guest"])
+    assert.equal((await fetch(origin + path)).headers.get("permissions-policy"), previewPolicy);
+  for (const path of ["/diagnostics", "/health/live", "/health/ready", "/api/v1/auth/session"]) {
+    const res = await fetch(origin + path);
+    assert.match(
+      res.headers.get("permissions-policy") ?? "",
+      /camera=\(\), microphone=\(\), .*display-capture=\(\), geolocation=\(\)/,
+    );
+    await res.arrayBuffer();
+  }
   const html = await page.text();
   for (const method of ["GET", "HEAD"]) {
     const preview = await fetch(`${origin}/join`, { method });
     assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("permissions-policy"), previewPolicy);
     assert.equal(preview.headers.get("cache-control"), "no-store");
     assert.equal(preview.headers.get("referrer-policy"), "no-referrer");
     assert.equal(preview.headers.get("set-cookie"), null);
@@ -79,6 +93,10 @@ test("development origin serves the client, rejects a second process and release
   assert.doesNotMatch(code, /sensitive-fixture|@fastify|node:fs|\/@fs\/|__VITE_PRELOAD__/);
   assert.ok(!code.includes(process.cwd()));
   assert.ok(!code.includes("Sign out other sessions"), "settings must load on demand");
+  assert.ok(
+    !code.includes("Device preview") && !code.includes("createMediaStreamSource"),
+    "preview code stays lazy",
+  );
   assert.ok(!code.includes("Copy invitation text"), "meetings must load on demand");
   assert.ok(!code.includes("Backend connected"), "diagnostics must load on demand");
   const denied = await fetch(`${origin}/__updates`, {

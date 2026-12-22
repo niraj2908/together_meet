@@ -1,6 +1,6 @@
 # Adaptive client architecture
 
-The current client defers diagnostics and account security JavaScript, checks session state server-side and needs no application-managed persistent cache. The following requirements guide future milestones. They grant no feature permissions.
+The current client defers diagnostics, account security, meetings and device preview JavaScript, checks session state server-side and needs no application-managed persistent cache. The following requirements guide future milestones. They grant no feature permissions.
 
 ## Browser decisions
 

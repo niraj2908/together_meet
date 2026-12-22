@@ -1,6 +1,7 @@
 @import "./account.css";
 @import "./security.css";
 @import "./meetings.css";
+@import "./devices.css";
 
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;

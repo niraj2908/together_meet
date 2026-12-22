@@ -18,6 +18,8 @@ Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinn
 
 [Stage 2.3B](../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) measures 74,652 B entry JavaScript (+113 B) and 85,664 B initial static gzip (+1,013 B). Most growth is shared responsive CSS. The lazy meetings chunk contains the control client and participant interface at 8,817 B gzip. Cold local Chrome observed 282,081 B over nine requests including headers and bootstrap. Application storage remained empty. Keep one outstanding [watch](../architecture/decisions/ADR-0008-meeting-updates.md) per mounted view and measure fan-out and contention before increasing limits.
 
+[Stage 2.3C](../reports/STAGE_02_3C_DEVICE_PREVIEW.md) measures 74,659 B entry JavaScript (+7 B) and 86,769 B initial static gzip (+1,105 B) including shared preview styles. Meetings costs 9,171 B gzip. The separate 5,475 B device module loads on explicit request. Sample the input meter at 10 Hz without updating React on each tick. Release capture when hidden and keep the preview outside the admission path.
+
 Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).
 
 ## Workstation and service

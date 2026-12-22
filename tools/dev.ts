@@ -95,6 +95,13 @@ async function diagnostics() {
     app.get(path, { exposeHeadRoute: path === "/join" }, async (_request, reply) =>
       reply
         .type("text/html; charset=utf-8")
+        // The account shell navigates into the lobby without a document reload.
+        .header(
+          "permissions-policy",
+          path === "/diagnostics"
+            ? "camera=(), microphone=(), speaker-selection=(), display-capture=(), geolocation=()"
+            : "camera=(self), microphone=(self), speaker-selection=(self), display-capture=(), geolocation=()",
+        )
         .header("referrer-policy", path === "/join" ? "no-referrer" : "same-origin")
         .header(
           "content-security-policy",

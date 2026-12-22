@@ -220,6 +220,7 @@ export function Account() {
         {securityPage}
         <div hidden={!!securityPage}>
           <Meetings
+            settingsOpen={!!securityPage}
             inRoom={setInRoom}
             guestEntry={session.state === "guest" && location.pathname === "/guest"}
             key={session.state === "signed_in" ? session.email : "anonymous"}
