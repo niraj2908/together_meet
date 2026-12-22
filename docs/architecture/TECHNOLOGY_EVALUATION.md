@@ -28,7 +28,7 @@ Research snapshot dated 2026-12-18. Linked project documentation and vendor page
 | [mediasoup](https://mediasoup.org/documentation/) | More routing control with native worker, signaling and operations burden | ARM build, worker saturation and recovery after worker loss |
 | [Jitsi](https://github.com/jitsi/jitsi-meet) | Integrated conferencing accelerates comparison but custom permissions and original interface may require substantial integration | Reject if panel isolation or accessible mode controls require a fragile fork |
 
-Use [ADR 0002](decisions/ADR-0002-media-strategy.md) and [cost gates](../infrastructure/COST_ANALYSIS.md). Compare browsers with the same devices, codecs and subscription policy.
+Use [ADR 0002](decisions/ADR-0002-media-strategy.md) and [cost gates](../infrastructure/COST_ANALYSIS.md). Compare browsers with the same devices, codecs and subscription policy. [Stage 2.4](decisions/ADR-0009-media-pilot.md) compares deployment and authority trade-offs for LiveKit, mediasoup and Janus with coturn as a separate relay candidate.
 
 ## Local intelligence
 

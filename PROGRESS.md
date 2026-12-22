@@ -1,5 +1,15 @@
 # Engineering progress
 
+## Stage 2.4-R1 · 2026-12-22
+
+Refined [audio, worker and transfer estimates](docs/infrastructure/MEDIA_CAPACITY.md), [client modes](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md), [control load](docs/architecture/MEDIA_ARCHITECTURE.md) and [independent cutoff experiments](docs/architecture/decisions/ADR-0010-media-authority.md). The [validation plan](docs/engineering/MEDIA_VALIDATION.md) separates low-cost trials from release evidence and measures actual occupancy within the fixed lifetime. Estimates remain hypothetical. No implementation, spending or gate closure.
+
+## Stage 2.4 · 2026-12-22
+
+[Media architecture](docs/architecture/MEDIA_ARCHITECTURE.md) and [adaptive client policy](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md) are specifications. The [capacity worksheet](docs/infrastructure/MEDIA_CAPACITY.md) uses planning assumptions. Candidate selection depends on proving independent cutoff, protected mode, cost and [measured service quality](docs/engineering/MEDIA_VALIDATION.md). The [remaining Stage 2 gates and risks](docs/roadmap/IMPLEMENTATION_ROADMAP.md) stay open. No application or infrastructure changes.
+
+Validation at `a81c32c` used the unchanged frozen dependencies. `pnpm check` passed 58 unit and two integration tests plus type, lint, format and build checks. A separate per-endpoint calculation matched all 18 scenarios and six weighted scores. Internal Markdown links and diagram references were checked structurally. No SFU, relay, physical media or load test ran.
+
 ## Stage 2.3C · 2026-12-22
 
 [Local device preview](docs/reports/STAGE_02_3C_DEVICE_PREVIEW.md) adds independent camera and microphone checks, an input meter and a speaker test before entry. Admission continues even during a permission prompt. The synthetic Chrome and PostgreSQL checks passed. Physical-device checks and meeting media delivery remain open.

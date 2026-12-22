@@ -15,6 +15,8 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 2.3A | [Local meeting foundation](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) · instant lobby, host start, registered-audience links and codes, pending requests and closure |
 | 2.3B | [Local guest admission and moderation](../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) · control presence, waiting room, verified delegation, locking, removal and recovery |
 | 2.3C | [Optional local device preview](../reports/STAGE_02_3C_DEVICE_PREVIEW.md) · camera, mic level and speaker checks before entry. Physical hardware and cross-browser validation remain open |
+| 2.4 | [System architecture and performance specification](../architecture/MEDIA_ARCHITECTURE.md) · proposals and workload calculations only. No passing media gate |
+| 2.4-R1 | [Operating envelopes](../infrastructure/MEDIA_CAPACITY.md), [cutoff feasibility](../architecture/decisions/ADR-0010-media-authority.md) and [evidence ladder](../engineering/MEDIA_VALIDATION.md) · design review only |
 | 2 · remaining gates | Complete mailbox verification, recovery, organization identity, scheduling, templates, targeted and scheduled invitations, production enforcement of admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
@@ -25,3 +27,37 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 9 | Release qualification across modes. Validate 100 simultaneous real participants including the host for 40 minutes, accessibility, incident drills and hard spending controls |
 
 Review the [matrix](../product/FEATURE_MATRIX.md) at each gate. Do not represent a partial pilot as full product readiness.
+
+## Remaining Stage 2, in dependency order
+
+These work packages prioritize existing requirements. None authorizes infrastructure or the next implementation.
+
+| Priority | Scope | Exit evidence required |
+| --- | --- | --- |
+| P0 · I1 | Verify mailbox control, recovery, reauthentication, device and global invalidation, deletion and abuse limits. Resolve [authentication strategy](../architecture/decisions/ADR-0007-authentication-strategy.md). | Deny unverified ownership, stale recovery, cross-account linking, restored grants and role escalation. Prove retention, backup suppression and a viable zero-spend delivery boundary. |
+| P0 · R1/R2 | Harden instant admission for production, shared quotas and revocation delivery, ownership transfer, idle continuity, child-room and breakout isolation. Preserve anonymous restrictions. | Race transfer, lock, removal, seat 100, restart, clock regression and moves. One root seat, no dual authority, verified cleanup and zero unauthorized delivery. Demonstrate an explicitly renewed 40-minute control session. |
+| P1 · R1 | Scheduling, time zones, cancellation, templates, QR and targeted invitations, scope, rotation and expiry. | Preview never consumes a use. Test daylight changes, forwarded targeted links, concurrent redemption and cancellation. No secrets in templates, logs or external QR services. |
+| P1 · I1 | Google, GitHub, passkeys, explicit linking, organization lifecycle and tenant roles. | Verify consent, provider callbacks, lost-device handling, org removal and malicious tenant boundaries. No inherited private content. |
+| Exit | All R1, R2 and I1 matrix rows, accessibility, recovery and privacy. | Reconcile every denial path, remaining dependency and cost veto with the maintainer. Unavailable infrastructure leaves a blocked gate. No silent scope reduction. |
+
+## Prototype order after Stage 2 clearance
+
+1. **Stage 3 feasibility, before provider commitment.** Approve a pinned, cost-bounded, synthetic-only trial. Prove the [cutoff experiment](../architecture/decisions/ADR-0010-media-authority.md) first with two endpoints, then add an unaffected receiver and run the complete fault matrix. Test protected frame and key feasibility on each browser early. Fail on unbounded forwarding, plaintext fallback or spend exposure.
+2. **Stage 3 comparison.** Run identical direct, forced relay and restricted-network traces for [candidate SFUs](../architecture/decisions/ADR-0009-media-pilot.md). Compare actual battery, endpoint codec coverage, speaker overlap, worker saturation and charged bytes. Reconcile the [model](../infrastructure/MEDIA_CAPACITY.md). Record a new decision with rejected candidates and signed-off evidence before implementation.
+3. **Stage 3 integration and scale.** Rehearse authorized connection, switching, handoff, data saver, recovery and recovery storms. Ramp the [test cells](../engineering/MEDIA_VALIDATION.md) and include R3, R4, R6 and V2 before exit. Passes apply only to tested populations and modes.
+4. **Stage 4 and release.** Prove protected media, file boundaries and local recording consent before enabling those modes. Repeat after language, collaboration or processor changes. Keep all later stage gates above, including independent security reviews and real Stage 9 acceptance.
+
+## Media risk register
+
+Open as of 2026-12-22. Owners are proposed review roles. Critical risks veto the affected trial or release. High risks block the affected performance or deployment claim. Record closure evidence in the next decision.
+
+| Severity | Failure and owner | Required evidence or safe response |
+| --- | --- | --- |
+| Critical | Replayed grants, split ownership or orphan forwarding · security | Partition the control path and stall the worker controller. Fence every packet path before deadlines. Disable media if unprovable. |
+| Critical | Key substitution, stale roster or guest impersonation · identity | Independent trust anchor, epoch and downgrade tests across devices. Keep protected mode closed until verified. |
+| Critical | Open relay, unexpected billing or disallowed region · operations | Denied destination tests, processor review and hard prepaid limits including reconnects. Keep public credentials absent. |
+| High | Control burst, idle expiry or lost renewal · backend | Measure root-lock and pool tails, six-second watch recovery, explicit renewal and denial under overload. Never buy continuity by extending authority. |
+| High | Single-core worker exhaustion or relay saturation · media | Measure per-packet cost, per-core placement and reserve failover capacity. Reduce offered layout or reassess topology. |
+| High | Weak-link speech loss or thermal throttling · client | Blind multilingual overlap tests and physical-device endurance. Disable unsafe upgrades or selector. |
+| High | Literal 40-minute overlap conflicts with post-start admission · product | Measure [actual overlap separately](../engineering/MEDIA_VALIDATION.md). Literal 2,400 s occupancy remains blocked under post-start admission. Require owner resolution before qualification. Never move the immutable deadline. |
+| High | Insufficient hardware, networks or cohort size · validation | Keep unmeasured tails and the 100-real-person gate open. Synthetic traffic cannot close them. |

@@ -18,3 +18,8 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 - [0006 · Database access](ADR-0006-database-access.md)
 - [0007 · Authentication strategy](ADR-0007-authentication-strategy.md)
 - [0008 · Local meeting state delivery](ADR-0008-meeting-updates.md)
+
+## Stage 2.4 proposals · no provider commitment
+
+- [0009 · SFU comparison and first prototype](ADR-0009-media-pilot.md)
+- [0010 · Signaling, media authority and cutoff](ADR-0010-media-authority.md)

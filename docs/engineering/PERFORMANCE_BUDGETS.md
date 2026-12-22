@@ -20,6 +20,12 @@ Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinn
 
 [Stage 2.3C](../reports/STAGE_02_3C_DEVICE_PREVIEW.md) measures 74,659 B entry JavaScript (+7 B) and 86,769 B initial static gzip (+1,105 B) including shared preview styles. Meetings costs 9,171 B gzip. The separate 5,475 B device module loads on explicit request. Sample the input meter at 10 Hz without updating React on each tick. Release capture when hidden and keep the preview outside the admission path.
 
+The final preview redesign at `a81c32c` supersedes those pre-redesign delivery figures. Using the same Node gzip method the entry is 74,661 B and the initial static total 87,024 B. Meetings is 9,366 B and device preview 5,717 B, both deferred. Keep media negotiation, codec helpers, effects and model payloads off initial routes. Count the first authorized media load separately in startup and CPU measurements.
+
+## Media qualification
+
+[Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.
+
 Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).
 
 ## Workstation and service
