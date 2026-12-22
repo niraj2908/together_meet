@@ -1,0 +1,224 @@
+import { isReference } from "./instant.ts";
+
+export const controlPath = "/api/v1/meetings/control/";
+export const controls = [
+  "guest",
+  "restore",
+  "sync",
+  "watch",
+  "admit",
+  "all",
+  "reject",
+  "redeem",
+  "connect",
+  "disconnect",
+  "resume",
+  "remove",
+  "withdraw",
+  "leave",
+  "stay",
+  "offer",
+  "accept",
+  "demote",
+  "lock",
+  "unlock",
+] as const;
+export type Control = (typeof controls)[number];
+const roles = ["host", "anonymousHost", "coHost", "participant", "guest"] as const;
+const phases = ["waiting", "approved", "admitted", "connected", "reconnecting"] as const;
+export type Role = (typeof roles)[number];
+export type Person = {
+  id: string;
+  revision: number;
+  role: Role;
+  name: string | null;
+  state: (typeof phases)[number];
+  eligible: boolean;
+};
+export type Snapshot = {
+  kind: "snapshot";
+  room: string;
+  version: number;
+  revision: number;
+  self: string;
+  role: Role;
+  status: Person["state"] | "owner";
+  now: number;
+  deadline: number;
+  until: number;
+  offer: boolean;
+  locked: boolean;
+  present: boolean;
+  people: Person[];
+  count: number;
+  codeUntil: number | null;
+  outcome: string;
+};
+const endings = ["left", "withdrawn", "rejected", "removed", "ended", "expired"] as const;
+const failures = [
+  "invalid_meeting",
+  "forbidden",
+  "expired",
+  "limited",
+  "stale",
+  "locked",
+  "denied",
+  "capacity_full",
+  "bad_request",
+  "unavailable",
+] as const;
+export type Terminal = { kind: "terminal"; reason: (typeof endings)[number] };
+export type ControlResult =
+  | Snapshot
+  | Terminal
+  | { kind: "idle" }
+  | { kind: "lobby"; room: string }
+  | { error: (typeof failures)[number] };
+export type ControlBody = {
+  room?: string;
+  version?: string;
+  revision?: string;
+  target?: string;
+  expected?: string;
+  key?: string;
+  locator?: string;
+  name?: string;
+  tag?: string;
+  scope?: "guest" | "host";
+};
+export function guestName(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    value.length > 144 ||
+    /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)
+  )
+    return null;
+  const label = value
+    .normalize("NFC")
+    .trim()
+    .replace(/\p{Zs}+/gu, " ");
+  return /[\p{L}\p{N}\p{So}]/u.test(label) && Array.from(label).length <= 48 ? label : null;
+}
+const uuid = (x: unknown) =>
+  typeof x === "string" &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
+const version = (x: unknown) => typeof x === "string" && /^[1-9]\d{0,8}$/.test(x);
+const record = (x: unknown): x is Record<string, unknown> =>
+  !!x && typeof x === "object" && !Array.isArray(x);
+const exact = (x: Record<string, unknown>, ...keys: string[]) =>
+  Object.keys(x).length === keys.length && keys.every((k) => Object.hasOwn(x, k));
+function oneOf<T extends string>(x: unknown, set: readonly T[]): x is T {
+  return typeof x === "string" && set.some((y) => y === x);
+}
+export function controlInput(op: Control, x: unknown): x is ControlBody {
+  if (!record(x) || !oneOf(op, controls)) return false;
+  if (op === "guest")
+    return (
+      exact(x, "key", "locator", "name") &&
+      uuid(x.key) &&
+      guestName(x.name) !== null &&
+      (isReference(x.locator) ||
+        (typeof x.locator === "string" && /^[A-Z2-7]{12}$/.test(x.locator)))
+    );
+  if (op === "restore")
+    return exact(x) || (exact(x, "scope") && (x.scope === "guest" || x.scope === "host"));
+  if (!isReference(x.room)) return false;
+  if (op === "sync") return exact(x, "room");
+  if (op === "watch")
+    return exact(x, "room", "tag") && typeof x.tag === "string" && /^[a-f0-9]{64}$/.test(x.tag);
+  if (!uuid(x.key) || !version(x.version) || !version(x.revision)) return false;
+  const base = ["room", "key", "version", "revision"];
+  return ["admit", "reject", "remove", "offer", "demote"].includes(op)
+    ? exact(x, ...base, "target", "expected") && uuid(x.target) && version(x.expected)
+    : exact(x, ...base);
+}
+const positive = (x: unknown): x is number => Number.isSafeInteger(x) && Number(x) > 0;
+function person(x: unknown): x is Person {
+  return (
+    record(x) &&
+    exact(x, "id", "revision", "name", "role", "state", "eligible") &&
+    uuid(x.id) &&
+    positive(x.revision) &&
+    oneOf(x.role, roles) &&
+    oneOf(x.state, phases) &&
+    typeof x.eligible === "boolean" &&
+    (x.role === "guest"
+      ? typeof x.name === "string" && guestName(x.name) === x.name
+      : x.name === null)
+  );
+}
+export function controlResult(x: unknown): x is ControlResult {
+  if (!record(x)) return false;
+  if ("error" in x) return exact(x, "error") && oneOf(x.error, failures);
+  if (x.kind === "idle") return exact(x, "kind");
+  if (x.kind === "terminal") return exact(x, "kind", "reason") && oneOf(x.reason, endings);
+  if (x.kind === "lobby") return exact(x, "kind", "room") && isReference(x.room);
+  if (
+    x.kind !== "snapshot" ||
+    !exact(
+      x,
+      "kind",
+      "room",
+      "version",
+      "revision",
+      "self",
+      "role",
+      "status",
+      "now",
+      "deadline",
+      "until",
+      "offer",
+      "locked",
+      "present",
+      "people",
+      "count",
+      "codeUntil",
+      "outcome",
+    ) ||
+    !isReference(x.room) ||
+    !uuid(x.self) ||
+    !positive(x.revision) ||
+    !positive(x.version) ||
+    !oneOf(x.role, roles) ||
+    !(x.status === "owner" || oneOf(x.status, phases)) ||
+    !positive(x.now) ||
+    !positive(x.deadline) ||
+    !positive(x.until) ||
+    x.until > x.deadline ||
+    typeof x.present !== "boolean" ||
+    typeof x.locked !== "boolean" ||
+    typeof x.offer !== "boolean" ||
+    !(x.codeUntil === null || positive(x.codeUntil)) ||
+    typeof x.outcome !== "string" ||
+    !/^(ok|bulk:\d{1,3}:\d{1,3})$/.test(x.outcome) ||
+    !Array.isArray(x.people) ||
+    x.people.length > 200 ||
+    !x.people.every(person) ||
+    new Set(x.people.map((p) => p.id)).size !== x.people.length
+  )
+    return false;
+  const active = x.people.filter((p) => p.state === "connected" || p.state === "reconnecting");
+  if (x.status !== "connected" && (x.people.length || x.count !== 0)) return false;
+  if ((x.role === "guest" || x.role === "participant") && active.length !== x.people.length)
+    return false;
+  return x.count === active.length && active.length <= 100;
+}
+
+export type ControlEvent =
+  | Exclude<ControlResult, Snapshot>
+  | { kind: "update"; tag: string; data: Snapshot }
+  | { kind: "unchanged"; tag: string; now: number };
+export function controlEvent(x: unknown): x is ControlEvent {
+  if (!record(x)) return false;
+  if (x.kind === "update" || x.kind === "unchanged") {
+    if (typeof x.tag !== "string" || !/^[a-f0-9]{64}$/.test(x.tag)) return false;
+    if (x.kind === "unchanged") return exact(x, "kind", "tag", "now") && positive(x.now);
+    return (
+      exact(x, "kind", "tag", "data") &&
+      controlResult(x.data) &&
+      "kind" in x.data &&
+      x.data.kind === "snapshot"
+    );
+  }
+  return controlResult(x) && !("kind" in x && x.kind === "snapshot");
+}

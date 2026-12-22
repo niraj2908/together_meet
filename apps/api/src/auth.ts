@@ -1,6 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   canonicalEmail,
+  controlPath,
+  controls,
+  controlInput,
   meetingActions,
   meetingPath,
   meetingInput,
@@ -14,6 +17,8 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
+import { control } from "./database/control.ts";
+import { Updates, eventFor } from "./updates.ts";
 import { instant } from "./database/instant.ts";
 import { Database } from "./database/pool.ts";
 import { SessionHandle, sessions } from "./database/sessions.ts";
@@ -25,11 +30,11 @@ const key = (value: string) => createHash("sha256").update(value).digest("hex");
 type Mode = "loopback" | "https";
 function names(mode: Mode) {
   const base = mode === "https" ? "__Host-tm-" : "tm-local-";
-  return { host: `${base}host`, sid: `${base}account`, pre: `${base}pre` };
+  return { guest: `${base}guest`, host: `${base}host`, sid: `${base}account`, pre: `${base}pre` };
 }
 export function cookie(
   mode: Mode,
-  purpose: "sid" | "pre" | "host",
+  purpose: "guest" | "sid" | "pre" | "host",
   value: string,
   seconds: number,
 ) {
@@ -48,7 +53,7 @@ function send(reply: FastifyReply, status: number, result: AuthResult) {
   return reply.code(status).send(result);
 }
 
-export function budget() {
+export function budget(individual = 8, total = 40) {
   // Bounded aggregate and per-address limits for one loopback process.
   let start = -Infinity;
   let used = 0;
@@ -59,26 +64,26 @@ export function budget() {
       used = 0;
       start = now;
     }
-    if (used >= 40) return false;
+    if (used >= total) return false;
     const id = key(address);
     const n = counts.get(id) ?? 0;
-    if (n >= 8) return false;
+    if (n >= individual) return false;
     counts.set(id, n + 1);
     used++;
     return true;
   };
 }
 
-// Only up to two flat string fields are valid. Count lexical strings
+// Control mutations allow six flat strings. Other routes keep their two-field cap. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
-function parse(body: Buffer): unknown {
+function parse(body: Buffer, maximum: number): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
   const data: unknown = JSON.parse(text);
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
   const strings = text.match(/"(?:[^"\\]|\\.)*"/gu)?.length ?? 0;
   const values = Object.values(data);
   if (
-    values.length > 2 ||
+    values.length > maximum ||
     strings !== values.length * 2 ||
     values.some((v) => typeof v !== "string")
   )
@@ -120,6 +125,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     reply.header("set-cookie", cookie(mode, "pre", pre, 1800));
     return { state: "guest", csrf: proof(`pre:${pre}`) };
   }
+  const updates = new Updates();
+  app.addHook("preClose", async () => updates.stop());
   app.addHook("onClose", async () => {
     proofs.clear();
     await Promise.all([issuer?.close(), runtime?.close()]);
@@ -133,7 +140,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       (_req, body, done) => {
         try {
           if (!Buffer.isBuffer(body)) throw new Error();
-          done(null, parse(body));
+          done(null, parse(body, _req.url.startsWith(controlPath) ? 6 : 2));
         } catch {
           done(new Error("invalid_json"));
         }
@@ -165,7 +172,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const cookieNames = (h.cookie ?? "").split(";").map((v) => v.trim().split("=")[0]);
       if (
         ambiguous ||
-        [cookies.sid, cookies.pre, cookies.host].some(
+        [cookies.sid, cookies.pre, cookies.host, cookies.guest].some(
           (k) => cookieNames.indexOf(k) !== cookieNames.lastIndexOf(k),
         ) ||
         req.url !== req.routeOptions.url ||
@@ -203,6 +210,80 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         return send(reply, 403, { error: "forbidden" });
     });
 
+    const actions = budget(60, 600);
+    const reads = budget(120, 3000);
+    const guests = budget(6, 120);
+    let executing = 0;
+    for (const op of controls) {
+      routes.post(controlPath + op, { bodyLimit: 512 }, async (req, reply) => {
+        const input = req.body;
+        if (!controlInput(op, input)) return send(reply, 400, { error: "bad_request" });
+        const sid = readCookie(req, cookies.sid);
+        const account = SessionHandle.parse(sid);
+        const browser = readCookie(req, cookies.pre);
+        const pre = sid === undefined ? SessionHandle.parse(browser) : null;
+        if (!account && !pre) return send(reply, 401, { error: "expired" });
+        const caller = key(sid ?? browser ?? "");
+        const reading = op === "restore" || op === "sync" || op === "watch";
+        const allowed = op === "guest" ? guests : reading ? reads : actions;
+        if (!allowed(caller, performance.now())) return send(reply, 429, { error: "limited" });
+        const auth = {
+          account,
+          pre,
+          host: SessionHandle.parse(readCookie(req, cookies.host)),
+          guest: SessionHandle.parse(readCookie(req, cookies.guest)),
+        };
+        runtime ??= new Database(options.environment);
+        const db = runtime;
+        const check = async () => {
+          if (executing >= 32) throw new DatabaseError("control_busy");
+          executing++;
+          try {
+            return await control(db, auth, op, input);
+          } finally {
+            executing--;
+          }
+        };
+        const { result, issued } = await check();
+        if (issued)
+          reply.header(
+            "set-cookie",
+            cookie(mode, "guest", SessionHandle.parameter(issued).toString("base64url"), 3600),
+          );
+        if (!reading && !("error" in result)) {
+          const room = "room" in result ? result.room : input.room;
+          if (room) updates.notify(room);
+        }
+        let event = eventFor(result, input.tag);
+        if ("kind" in event && event.kind === "unchanged" && input.room) {
+          const abort = new AbortController();
+          const stop = () => abort.abort();
+          if (reply.raw.destroyed) return;
+          reply.raw.once("close", stop);
+          try {
+            if (!(await updates.wait(input.room, caller, abort.signal)))
+              return send(reply, 429, { error: "limited" });
+          } finally {
+            reply.raw.off("close", stop);
+          }
+          // Repeat full authority checks on both timeout and commit notification.
+          event = eventFor((await check()).result, input.tag);
+        }
+        if ("error" in event)
+          return reply
+            .code(
+              event.error === "expired"
+                ? 401
+                : event.error === "limited"
+                  ? 429
+                  : event.error === "invalid_meeting"
+                    ? 404
+                    : 409,
+            )
+            .send(event);
+        return reply.send(event);
+      });
+    }
     const creates = budget();
     const joins = budget();
     const invitations = budget();
@@ -227,6 +308,10 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
           action,
           req.body,
         );
+        if (!("error" in result) && !["home", "state"].includes(action)) {
+          const room = "room" in result ? result.room : req.body.room;
+          if (room) updates.notify(room);
+        }
         if (issued)
           reply.header(
             "set-cookie",
@@ -255,6 +340,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       return send(reply, 200, guest(req, reply));
     });
     function clearSession(req: FastifyRequest, reply: FastifyReply, value: string) {
+      updates.detach(key(value));
       proofs.delete(key(`sid:${value}`));
       reply.header("set-cookie", cookie(mode, "sid", "", 0));
       return send(reply, 200, guest(req, reply, true));

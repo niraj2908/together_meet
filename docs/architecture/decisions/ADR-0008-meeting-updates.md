@@ -1,0 +1,13 @@
+# ADR 0008 · Short authenticated watches for local meeting updates
+
+**Accepted for the loopback control plane.** Revisit before public or multi-process operation.
+
+The web client needs fresh scoped state across independent sessions, including after missed changes. Use a single outstanding JSON POST watch per mounted room with the same cookies, CSRF and exact origin checks as mutations. A presenter never sends another browser a roster. [PostgreSQL](../../../apps/api/migrations/0008_guest_moderation.sql) projects each caller's view. A SHA-256 tag excludes observation time and transient feedback. The client accepts only its current request, subject and room, rejects revision regression and treats matching tags as clock updates. Mutations carry actor, room and applicable target revisions.
+
+[Fastify](../../../apps/api/src/auth.ts) reads once, releases its pool client and either returns a change immediately or waits for a committed local mutation, logout, cancellation, shutdown or six-second timeout. [Waits](../../../apps/api/src/updates.ts) retain no event history. A wake triggers another authorized read. Even a lost notification between the read and wait, a different process or a timer-only transition converges at the next observation. Only the database creates authority. No stream URL carries credentials.
+
+- Limit outstanding waits to three per browser authority and 160 total, and active reads or mutations to 32. Runtime pool stays at four. Reject excess work and drop aborted waits. A slow browser can only lose freshness. A tab that stops contacting the server loses its lease.
+- [Recovery](../../../apps/web/src/live.ts) uses a single clock, short jitter between requests and a fresh snapshot after visibility return, online transition or failure. After failure, back off from one second to a nominal 12 s cap with ±20% jitter. Resynchronize before taking the next state-dependent step. No replay of a failed moderator action. Only explicit activity can renew restricted idle authority.
+- Fixed interval polling would trade latency for constant reads. Native EventSource cannot attach our CSRF header and competes for long-lived per-origin connections with development reloads. WebSockets would add handshake, backpressure, reauthorization and reconnect logic. Short watches keep current HTTP controls and bounded recovery, at a cost of two transactions per quiet watch, per-room serialization and bursts on invalidation. Multiple tabs share the per-caller budget. Shared connections, cross-process wakeups and abuse resistance need load testing before expansion.
+
+See [measurements](../../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md).

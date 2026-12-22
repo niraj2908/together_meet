@@ -26,7 +26,10 @@ const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
 export function Account() {
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   const [invitation, setInvitation] = useState<string | null>(initialInvitation);
-  const [temporary, setTemporary] = useState(false);
+  const [temporary, setTemporary] = useState(
+    location.pathname === "/guest" || location.pathname === "/host",
+  );
+  const [inRoom, setInRoom] = useState(false);
   const [signup, setSignup] = useState(location.pathname === "/signup");
   const [settings, setSettings] = useState(location.pathname === "/security");
   const [session, setSession] = useState<AuthState | null>(null);
@@ -131,7 +134,7 @@ export function Account() {
     initialInvitation = null;
     const back = () => {
       setInvitation(takeInvitation());
-      setTemporary(false);
+      setTemporary(location.pathname === "/guest" || location.pathname === "/host");
       current.current?.abort();
       current.current = null;
       setSession(null);
@@ -163,7 +166,7 @@ export function Account() {
     document.title = `${settings ? "Account security" : title} · Together Meet`;
   }, [title, settings]);
   useEffect(() => {
-    if (session?.state !== "signed_in" || settings) return;
+    if (session?.state !== "signed_in" || settings || inRoom) return;
     const check = () => {
       if (!document.hidden) refresh();
     };
@@ -173,7 +176,7 @@ export function Account() {
       document.removeEventListener("visibilitychange", check);
       clearInterval(timer);
     };
-  }, [session, settings]);
+  }, [session, settings, inRoom]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -187,8 +190,8 @@ export function Account() {
       return showError(errors[problem], "password");
     void run(signup ? "register" : "login", { email: address, password: secret });
   }
-  if (settings && session?.state === "signed_in") {
-    return (
+  const securityPage =
+    settings && session?.state === "signed_in" ? (
       <Security
         auth={session}
         dark={dark}
@@ -209,33 +212,41 @@ export function Account() {
           }
         }}
       />
-    );
-  }
+    ) : null;
+  if (securityPage && !inRoom) return securityPage;
   if (session && (session.state === "signed_in" || temporary)) {
     return (
-      <Meetings
-        key={session.state === "signed_in" ? session.email : "anonymous"}
-        auth={session}
-        dark={dark}
-        toggle={() => setDark(!dark)}
-        invitation={invitation}
-        clear={() => setInvitation(null)}
-        security={() => {
-          history.pushState(null, "", "/security");
-          setSettings(true);
-        }}
-        leave={() => {
-          if (session.state === "guest") {
-            setTemporary(false);
-            focusTitle();
-          } else void run("logout");
-        }}
-        refresh={() => {
-          setSession(null);
-          void run("session");
-        }}
-        signingOut={busy === "logout"}
-      />
+      <>
+        {securityPage}
+        <div hidden={!!securityPage}>
+          <Meetings
+            inRoom={setInRoom}
+            guestEntry={session.state === "guest" && location.pathname === "/guest"}
+            key={session.state === "signed_in" ? session.email : "anonymous"}
+            auth={session}
+            dark={dark}
+            toggle={() => setDark(!dark)}
+            invitation={invitation}
+            clear={() => setInvitation(null)}
+            security={() => {
+              history.pushState(null, "", "/security");
+              setSettings(true);
+            }}
+            leave={() => {
+              if (session.state === "guest") {
+                history.replaceState(null, "", "/");
+                setTemporary(false);
+                focusTitle();
+              } else void run("logout");
+            }}
+            refresh={() => {
+              setSession(null);
+              void run("session");
+            }}
+            signingOut={busy === "logout"}
+          />
+        </div>
+      </>
     );
   }
   const pending = busy === "login" || busy === "register";
@@ -361,12 +372,28 @@ export function Account() {
                   {signup ? "Sign in" : "Create account"}
                 </a>
               </p>
+              {!signup && (
+                <button
+                  type="button"
+                  className="textAction temporary guestEntry"
+                  disabled={!!busy}
+                  onClick={() => {
+                    history.replaceState(null, "", "/guest");
+                    setTemporary(true);
+                  }}
+                >
+                  Join as guest <Icon name="arrow" />
+                </button>
+              )}
               {!signup && invitation === null && (
                 <button
                   type="button"
                   className="textAction temporary"
                   disabled={!!busy}
-                  onClick={() => setTemporary(true)}
+                  onClick={() => {
+                    history.replaceState(null, "", "/host");
+                    setTemporary(true);
+                  }}
                 >
                   Host without an account <Icon name="arrow" />
                 </button>

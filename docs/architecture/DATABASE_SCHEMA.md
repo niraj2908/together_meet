@@ -61,9 +61,11 @@ Checks tie holds to states, issuer, ticket and expiry. [The protocol](TRANSACTIO
 
 [0007](../../apps/api/migrations/0007_instant_meetings.sql) retains the room root, membership, unique host, device fences, per-person invitation and waiting deadline. A nullable start represents an unstarted lobby. The transition trigger allows one start. A public reference, creation key, quota anchor, optional restricted grant digest, revision, control contact, host activity and closure time belong to the same room. Unique indexes cover the public reference, creator and request key, and one open room per creator.
 
-- `tm.share` stores one unrevoked registered-audience link per room with separate unique SHA-256 lookups, issue time, two expiry bounds and a capped use count. `tm.invite.source` binds an applicant’s grant to that room’s share.
+- `tm.share` stores one unrevoked link per room with separate unique SHA-256 lookups, issue time, two expiry bounds and a capped use count. `tm.invite.source` binds an applicant’s grant to that room’s share. [0008](../../apps/api/migrations/0008_guest_moderation.sql) adds guest eligibility to new shares only. Existing invitations keep their original audience.
 - `tm.request_receipt` binds session and operation key to locator digest, room, person and revision. Closure deletes receipts. A deferred trigger checks expiry before commit.
-- `tm.lookup_failure` holds only session UUID and database time for one bounded local network bucket. A join or maintenance evicts old samples. No room contents or client metadata enter these tables.
+- `tm.lookup_failure` holds only a session UUID or guest browser pseudonym and database time for one bounded local network bucket. A join or maintenance evicts old samples. No room contents or client metadata enter these tables.
+
+Control extends `tm.member` with a public UUID alias, original queue limit, last control contact, explicit absence, offer deadline and exit reason. Guest-only fields store a normalized label, grant and browser digests, start time, idempotency key and input digest. One live guest per browser anchor, one receipt per anchor/key and indexed device sessions support bounded recovery. Terminal transitions clear the label and replace the input digest. Keep the binding for terminal responses and removal denial until room purge. Use `pnpm db:clean-meetings dev` for bounded closure and deletion of eligible rooms after 12 hours from creation. Avoid legacy member retirement on public rooms.
 
 ## Data lifetime
 

@@ -1,19 +1,23 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   groupCode,
   meetingPath,
   meetingResult,
   parseLocator,
   type AuthState,
-  type Hosted,
+  type Snapshot,
+  guestName,
   type Invitation,
   type MeetingAction,
   type MeetingBody,
-  type MeetingState,
 } from "@together/contracts";
 import { BrandBar, Feedback, Icon } from "./account-ui.tsx";
 
+import { useLive, sendControl } from "./live.ts";
+import { Participants, Remaining, time } from "./participants.tsx";
 type Props = {
+  guestEntry: boolean;
+  inRoom: (value: boolean) => void;
   auth: AuthState;
   dark: boolean;
   toggle: () => void;
@@ -24,20 +28,17 @@ type Props = {
   invitation: string | null;
   clear: () => void;
 };
-const idle = { kind: "idle" } as const;
-const time = (ms: number) =>
-  new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const invalid =
   "This invitation is unavailable. Check the link or code, or ask the host for a new one.";
 
-function Share({ invite, host }: { invite: Invitation; host: Hosted }) {
+function Share({ invite, host }: { invite: Invitation; host: Snapshot }) {
   const [manual, setManual] = useState("");
   const [message, setMessage] = useState("");
   const [copying, setCopying] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const link = `${location.origin}/join#${invite.reference}`;
   const code = groupCode(invite.code);
-  const usable = host.codeUntil !== null && host.codeUntil > Date.now();
+  const usable = host.codeUntil !== null && host.codeUntil > host.now;
   async function copy(label: string, value: string) {
     setManual("");
     setMessage("");
@@ -73,7 +74,7 @@ function Share({ invite, host }: { invite: Invitation; host: Hosted }) {
         <div className="shareLine">
           <div>
             <strong className="code">{code}</strong>
-            <p>Code valid until {time(Math.min(host.until, host.codeUntil))} at most</p>
+            <p>Code valid until {time(Math.min(host.deadline, host.codeUntil))} at most</p>
           </div>
           <button
             className="textAction"
@@ -171,8 +172,8 @@ function ConfirmMeeting({
             </p>
           )}
           <p>
-            Links only work in this local environment. People can request entry. Approval, audio and
-            video are unavailable.
+            Links only work in this local environment. People can request entry. Audio and video are
+            unavailable.
           </p>
         </>
       ) : (
@@ -203,103 +204,114 @@ export default function Meetings({
   signingOut,
   invitation,
   clear,
+  guestEntry,
+  inRoom,
 }: Props) {
-  const [state, setState] = useState<MeetingState>(idle);
-  const [invite, setInvite] = useState<Invitation | null>(null);
+  type Action = MeetingAction | "guest";
+  type Input = MeetingBody & { name?: string };
+  const live = useLive(auth.csrf, invitation === null, refresh, guestEntry);
+  const { view, ended, checked } = live;
+  const [name, setName] = useState("");
+  const [invite, setInvite] = useState<(Invitation & { codeUntil: number | null }) | null>(null);
   const [text, setText] = useState(invitation ? `${location.origin}/join#${invitation}` : "");
   const [error, setError] = useState(invitation === "" ? invalid : "");
   const [dialog, setDialog] = useState<Confirm | null>(null);
-  const [busy, setBusy] = useState<MeetingAction | null>(null);
+  const [busy, setBusy] = useState<Action | null>(null);
   const [offline, setOffline] = useState(false);
-  const [checked, setChecked] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
 
   const request = useRef<AbortController | null>(null);
-  const polling = useRef(false);
-  const last = useRef<{ op: MeetingAction; body: MeetingBody } | null>(null);
+  const last = useRef<{ op: Action; body: Input } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const anonymous = auth.state === "guest";
   const restricted = anonymous || !auth.verified;
-  const host = state.kind === "host" ? state : null;
-  const live = state.kind === "pending" || state.kind === "host" ? state : null;
-  const ownerAction = (op: "start" | "invite" | "end" | "revoke" | "withdraw") => {
-    if (live) void run(op, { room: live.room, version: String(live.version) });
-  };
-  async function run(op: MeetingAction, body: MeetingBody = {}, background = false) {
-    if (signingOut) return;
-    if (request.current) {
-      if (!polling.current || background) return;
-      // An explicit operation takes priority over a pending status read.
-      request.current.abort();
+  const host = view && (view.role === "host" || view.role === "anonymousHost") ? view : null;
+  const active = view?.status === "connected";
+  const sharing = host?.codeUntil != null;
+  const pending = busy !== null || signingOut || live.working;
+  const opened = !!view;
+  useEffect(() => {
+    inRoom(opened);
+    return () => inRoom(false);
+  }, [inRoom, opened]);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      request.current = null;
+    },
+    [],
+  );
+  const title = ended ?? view?.status ?? (checked ? "home" : "checking");
+  useEffect(() => {
+    if (title !== "checking") heading.current?.focus();
+    if (ended) {
+      setDialog(null);
+      setInvite(null);
+      setOffline(false);
+      setError("");
+      last.current = null;
     }
-    polling.current = background;
+  }, [title, ended]);
+
+  async function run(op: Action, body: Input = {}) {
+    if (signingOut || request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    if (!background) {
-      setBusy(op);
-      setError("");
-    }
+    setBusy(op);
+    setError("");
     const timer = setTimeout(() => controller.abort(), 9000);
     try {
-      const response = await fetch(meetingPath + op, {
-        method: "POST",
-        cache: "no-store",
-        mode: "same-origin",
-        credentials: "same-origin",
-        redirect: "error",
-        referrerPolicy: "same-origin",
-        headers: { "content-type": "application/json", "x-csrf-token": auth.csrf },
-        signal: controller.signal,
-        body: JSON.stringify(body),
-      });
-      const result: unknown = await response.json();
+      const submit = async () => {
+        if (op === "guest") return sendControl(op, body, auth.csrf, controller.signal);
+        const response = await fetch(meetingPath + op, {
+          method: "POST",
+          cache: "no-store",
+          mode: "same-origin",
+          credentials: "same-origin",
+          redirect: "error",
+          referrerPolicy: "same-origin",
+          headers: { "content-type": "application/json", "x-csrf-token": auth.csrf },
+          signal: controller.signal,
+          body: JSON.stringify(body),
+        });
+        const result: unknown = await response.json();
+
+        if (!meetingResult(op, result) || response.ok === "error" in result) throw new Error();
+        return result;
+      };
+      const result = await submit();
       if (request.current !== controller) return;
-      if (!meetingResult(op, result) || response.ok === "error" in result) throw new Error();
-      if ("error" in result && (result.error === "expired" || result.error === "forbidden")) {
-        refresh();
-        return;
-      }
       if ("error" in result && result.error === "unavailable") throw new Error();
-      setChecked(true);
       setOffline(false);
       last.current = null;
       if ("error" in result) {
-        if (op === "invite" || op === "revoke" || op === "start") setInvite(null);
-        if (op === "state") {
-          setState({ kind: "closed" });
-          setInvite(null);
-        } else
-          setError(
-            result.error === "limited"
-              ? "Creation or request limit reached. Check your existing lobby or try later."
-              : op === "join"
-                ? invalid
-                : "This action is unavailable. Refresh the meeting state and try again.",
-          );
+        if (result.error === "expired" || result.error === "forbidden") {
+          refresh();
+          return;
+        }
+        setError(
+          result.error === "limited"
+            ? "Too many attempts. Please try again later."
+            : op === "join" || op === "guest"
+              ? invalid
+              : "This action is unavailable. Check the latest state and try again.",
+        );
+        if (view) live.retry();
         return;
       }
       if (
         "reference" in result &&
         typeof result.reference === "string" &&
         "code" in result &&
-        typeof result.code === "string"
+        typeof result.code === "string" &&
+        result.kind === "host"
       )
-        setInvite({ reference: result.reference, code: result.code });
-      else if (
-        result.kind !== "host" ||
-        !result.sharing ||
-        (op !== "start" && result.version !== host?.version)
-      )
-        setInvite(null);
-      if (result.kind === "host") {
-        const { room, version, until, phase, restricted, sharing, codeUntil } = result;
-        setState({ kind: "host", room, version, until, phase, restricted, sharing, codeUntil });
-      } else setState(result);
-      if (op === "join" || op === "create" || op === "restricted") {
-        setText("");
-        clear();
-      }
-      if (!background && op !== "state" && op !== "home")
-        requestAnimationFrame(() => heading.current?.focus());
+        setInvite({ reference: result.reference, code: result.code, codeUntil: result.codeUntil });
+      if (op === "revoke") setInvite(null);
+      setText("");
+      setName("");
+      clear();
+      if ("room" in result) live.open(result.room);
+      else live.close("ended");
     } catch {
       if (request.current === controller) {
         setOffline(true);
@@ -313,40 +325,9 @@ export default function Meetings({
       }
     }
   }
-  const restore = useEffectEvent(() => {
-    if (invitation === null) void run("home");
-    else setChecked(true);
-  });
-  useEffect(() => {
-    restore();
-    return () => {
-      request.current?.abort();
-      request.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (checked) heading.current?.focus();
-  }, [checked]);
-  const poll = useEffectEvent(() => {
-    if (live && !document.hidden && !dialog && !offline)
-      void run("state", { room: live.room }, true);
-  });
-  const activeRoom = live?.room;
-  useEffect(() => {
-    if (!activeRoom) return;
-    const timer = setInterval(poll, 20000);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [activeRoom]);
-  const again = () => {
-    const prior = last.current;
-    if (prior) void run(prior.op, prior.body);
-    else void run("home");
+  const ownerAction = (op: "start" | "invite" | "end" | "revoke") => {
+    if (host) void run(op, { room: host.room, version: String(host.version) });
   };
-  const pending = busy !== null || signingOut;
   const startDialog = (mode: Confirm) => {
     setError("");
     setDialog(mode);
@@ -358,20 +339,119 @@ export default function Meetings({
     else ownerAction(mode);
   }
   const home = () => {
-    setText("");
     clear();
+    setText("");
+    setName("");
     setError("");
-    setState(idle);
-    void run("home");
+    setOffline(false);
+    last.current = null;
+    live.close(null);
   };
+  const controls = host ? (
+    <div className="sharing">
+      <p className="context">
+        <Icon name="link" />
+        Local only. Guests and members on this machine can request entry.
+      </p>
+      {invite && invite.codeUntil === host.codeUntil && !offline && !live.lost ? (
+        <Share key={invite.reference} invite={invite} host={host} />
+      ) : (
+        sharing && <p>For privacy, previous links and codes can’t be recovered here.</p>
+      )}
+      <div className="meetActions">
+        {!active && (
+          <button
+            className="primary"
+            type="button"
+            disabled={pending || offline || live.lost}
+            onClick={() => ownerAction("start")}
+          >
+            Start meeting
+          </button>
+        )}
+        <button
+          type="button"
+          className={active && !sharing ? "primary" : "outline"}
+          disabled={pending || offline || live.lost}
+          onClick={() => (sharing ? startDialog("invite") : ownerAction("invite"))}
+        >
+          {sharing ? "Replace invitation" : "Create invitation"}
+        </button>
+      </div>
+      <div className="meetActions">
+        {sharing && (
+          <button
+            className="textAction"
+            type="button"
+            disabled={pending || offline || live.lost}
+            onClick={() => startDialog("revoke")}
+          >
+            Revoke invitation
+          </button>
+        )}
+        <button
+          className="textAction stop"
+          type="button"
+          disabled={pending || offline || live.lost}
+          onClick={() => startDialog("end")}
+        >
+          {!active ? "Cancel meeting" : "End meeting"}
+        </button>
+      </div>
+    </div>
+  ) : null;
+  const reasons = {
+    ended: "Meeting ended",
+    expired: "Meeting access expired",
+    withdrawn: "Request cancelled",
+    left: "You left the meeting",
+    rejected: "Request declined",
+    removed: "You were removed",
+  };
+  const feedback = (
+    <>
+      {busy && (
+        <span role="status" className="pending">
+          Updating…
+        </span>
+      )}
+      <Feedback message={error} id="meet-error" />
+      {(offline || live.lost) && (
+        <div className="recovery" role="alert">
+          <p>
+            {offline
+              ? "Connection interrupted. Status may have changed."
+              : "Connection lost. Attempting to reconnect."}
+          </p>
+          <button
+            type="button"
+            className="textAction"
+            disabled={pending}
+            onClick={() => {
+              const previous = last.current;
+              if (previous) void run(previous.op, previous.body);
+              else live.retry();
+            }}
+          >
+            <Icon name="refresh" />
+            Try again
+          </button>
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="account meetings" data-dark={dark}>
       <div className="meetBar">
         <BrandBar dark={dark} toggle={toggle} />
         {anonymous ? (
-          <button type="button" className="textAction" onClick={leave} disabled={pending || !!host}>
-            Sign in
-          </button>
+          view ? (
+            <span className="kicker">{guestEntry ? "Guest" : "Host"}</span>
+          ) : (
+            <button type="button" className="textAction" onClick={leave} disabled={pending}>
+              Sign in
+            </button>
+          )
         ) : (
           <details
             onBlur={(e) => {
@@ -403,236 +483,220 @@ export default function Meetings({
           </details>
         )}
       </div>
-      <main className="meetStage">
-        <div className="meetCopy">
-          {!checked ? (
-            <p role="status">{!offline && "Checking for an open meeting…"}</p>
-          ) : state.kind === "idle" ? (
-            <>
-              <h1 ref={heading} tabIndex={-1}>
-                Bring people
-                <br />
-                <span>together.</span>
-              </h1>
-              <p className="lead">
-                {anonymous
-                  ? "Host a one-time lobby without creating an account."
-                  : "Start an instant meeting or request to join with a link or code."}
-              </p>
-              <button
-                type="button"
-                className="primary newMeeting"
-                disabled={pending || offline}
-                onClick={() => startDialog("new")}
-              >
-                <Icon name="video" />
-                {busy === "create" || busy === "restricted" ? "Creating lobby…" : "New meeting"}
-              </button>
-              {!anonymous && (
-                <form
-                  className="joinForm"
-                  method="post"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (pending) return;
-                    const locator = parseLocator(text, location.origin);
-                    if (!locator) {
-                      setError(invalid);
-                      return;
-                    }
-                    void run("join", { locator, key: crypto.randomUUID() });
-                  }}
-                >
-                  <div className="inputWrap">
-                    <Icon name="link" />
-                    <input
-                      aria-label="Meeting code or link"
-                      placeholder="Enter a code or link"
-                      autoComplete="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      value={text}
-                      aria-describedby={error ? "meet-error" : undefined}
-                      aria-invalid={!!error}
-                      onChange={(e) => {
-                        setText(e.target.value);
-                        setError("");
-                      }}
-                      disabled={pending || offline}
-                    />
-                  </div>
-                  <button className="joinButton" type="submit" disabled={pending || offline}>
-                    {busy === "join" ? "Joining…" : "Join"}
-                    <Icon name="arrow" />
-                  </button>
-                </form>
-              )}
-              {restricted && (
-                <p className="context">
+
+      {active && view ? (
+        <Participants
+          feedback={feedback}
+          data={view}
+          command={live.command}
+          busy={pending || offline || live.lost}
+          message={live.lost ? "" : live.message}
+        >
+          {controls}
+        </Participants>
+      ) : (
+        <main className="meetStage">
+          <div className="meetCopy">
+            {!checked ? (
+              <p role="status">Checking for an open meeting…</p>
+            ) : ended ? (
+              <>
+                <div className="kicker">
                   <Icon name="shield" />
-                  {anonymous
-                    ? "Restricted host · One room on this browser."
-                    : "Email unverified. Hosting uses a separate, restricted identity."}
+                  Access closed
+                </div>
+                <h1 ref={heading} tabIndex={-1} aria-live="polite">
+                  {reasons[ended]}
+                </h1>
+                <button type="button" className="primary" disabled={pending} onClick={home}>
+                  Back to home
+                </button>
+              </>
+            ) : !view ? (
+              <>
+                <h1 ref={heading} tabIndex={-1}>
+                  {guestEntry ? (
+                    <>
+                      Join as <span>guest</span>
+                    </>
+                  ) : (
+                    <>
+                      Bring people
+                      <br />
+                      <span>together.</span>
+                    </>
+                  )}
+                </h1>
+                <p className="lead">
+                  {guestEntry
+                    ? "Choose a name to show to the room. Everyone will see that you’re a guest."
+                    : anonymous
+                      ? "Host a one-time lobby without creating an account."
+                      : "Start an instant meeting or request to join with a link or code."}
                 </p>
-              )}
-            </>
-          ) : host ? (
-            <>
-              <div className="kicker">
-                <Icon name="video" />
-                {host.restricted ? "Restricted host" : "Meeting host"}
-              </div>
-              <h1 ref={heading} tabIndex={-1}>
-                {host.phase === "active" ? "Meeting started" : "Ready to invite"}
-              </h1>
-              <p className="lead">
-                {host.phase === "active"
-                  ? "Keep this tab visible. A minute without contact ends the meeting."
-                  : `Your lobby is open. Start before ${time(host.until)}.`}
-              </p>
-              {host.phase === "active" && (
+                {!guestEntry && (
+                  <button
+                    type="button"
+                    className="primary newMeeting"
+                    disabled={pending || offline || live.lost}
+                    onClick={() => startDialog("new")}
+                  >
+                    <Icon name="video" />
+                    {busy === "create" || busy === "restricted" ? "Creating lobby…" : "New meeting"}
+                  </button>
+                )}
+                {(!anonymous || guestEntry) && (
+                  <form
+                    className="joinForm"
+                    data-guest={guestEntry}
+                    method="post"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (pending) return;
+                      const locator = parseLocator(text, location.origin);
+                      if (!locator) {
+                        setError(invalid);
+                        return;
+                      }
+                      if (guestEntry) {
+                        const label = guestName(name);
+                        if (!label) {
+                          setError(
+                            "Use a visible name of up to 48 characters, without control characters.",
+                          );
+                          return;
+                        }
+                        void run("guest", { name: label, locator, key: crypto.randomUUID() });
+                      } else void run("join", { locator, key: crypto.randomUUID() });
+                    }}
+                  >
+                    {guestEntry && (
+                      <label>
+                        Display name
+                        <div className="inputWrap">
+                          <Icon name="user" />
+                          <input
+                            autoComplete="off"
+                            spellCheck={false}
+                            disabled={pending || offline || live.lost}
+                            aria-describedby={error ? "meet-error" : undefined}
+                            value={name}
+                            onChange={(e) => {
+                              setName(e.target.value);
+                              setError("");
+                            }}
+                            placeholder="Your name"
+                          />
+                        </div>
+                      </label>
+                    )}
+                    <div className="inputWrap">
+                      <Icon name="link" />
+                      <input
+                        aria-label="Meeting code or link"
+                        placeholder="Enter a code or link"
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        value={text}
+                        aria-describedby={error ? "meet-error" : undefined}
+                        aria-invalid={!!error}
+                        onChange={(e) => {
+                          setText(e.target.value);
+                          setError("");
+                        }}
+                        disabled={pending || offline || live.lost}
+                      />
+                    </div>
+                    <button
+                      className="joinButton"
+                      type="submit"
+                      disabled={pending || offline || live.lost}
+                    >
+                      {busy === "join" || busy === "guest"
+                        ? "Requesting…"
+                        : guestEntry
+                          ? "Request entry"
+                          : "Join"}
+                      <Icon name="arrow" />
+                    </button>
+                  </form>
+                )}
+                {restricted && !guestEntry && (
+                  <p className="context">
+                    <Icon name="shield" />
+                    {anonymous
+                      ? "Restricted host · One room on this browser."
+                      : "Email unverified. Hosting uses a separate, restricted identity."}
+                  </p>
+                )}
+              </>
+            ) : host ? (
+              <>
+                <div className="kicker">
+                  <Icon name="video" />
+                  {host.role === "anonymousHost" ? "Restricted host" : "Meeting host"}
+                </div>
+                <h1 ref={heading} tabIndex={-1}>
+                  Ready to invite
+                </h1>
+                <p className="lead">
+                  Your lobby is open.{" "}
+                  <Remaining until={host.until} now={host.now} caption="Start" />. Admission opens
+                  when you start.
+                </p>
+                {controls}
+              </>
+            ) : (
+              <>
+                <div className="kicker">
+                  <Icon name="clock" /> {guestEntry ? "Guest" : "Member"} ·{" "}
+                  {view.status === "waiting" ? "Admission requested" : "Connecting"}
+                </div>
+                <h1 ref={heading} tabIndex={-1}>
+                  {view.status === "waiting"
+                    ? "Waiting for approval"
+                    : view.status === "reconnecting"
+                      ? "Reconnecting…"
+                      : "Entry approved"}
+                </h1>
+                <p className="lead">
+                  {view.status === "waiting"
+                    ? "The host will review your request. This page will update automatically."
+                    : "Establishing a secure control connection."}
+                </p>
                 <p>
-                  Current cutoff at {time(host.until)}.{" "}
-                  {host.restricted
-                    ? "Hosting expires after 10 minutes idle."
-                    : "Account expiry can end the meeting early."}
+                  <Remaining
+                    until={view.until}
+                    now={view.now}
+                    caption={
+                      view.status === "waiting" ? "Request expires" : "Connection window closes"
+                    }
+                  />
                 </p>
-              )}
-              <p className="context">
-                <Icon name="link" />
-                Local only. Sign in on this machine to request entry.
-              </p>
-              {invite && !offline ? (
-                <Share key={invite.reference} invite={invite} host={host} />
-              ) : (
-                host.sharing && (
-                  <p>For privacy, previous links and codes can’t be recovered here.</p>
-                )
-              )}
-              <div className="meetActions">
-                {host.phase === "waiting" && (
+                <span role="status">{live.message}</span>
+                {view.status !== "reconnecting" && (
                   <button
-                    className="primary"
                     type="button"
-                    disabled={pending || offline}
-                    onClick={() => ownerAction("start")}
+                    className="textAction stop"
+                    disabled={pending || offline || live.lost}
+                    onClick={() => live.command("withdraw")}
                   >
-                    Start meeting
+                    Cancel request
                   </button>
                 )}
-                <button
-                  type="button"
-                  className={host.phase === "active" && !host.sharing ? "primary" : "outline"}
-                  disabled={pending || offline}
-                  onClick={() => (host.sharing ? startDialog("invite") : ownerAction("invite"))}
-                >
-                  {host.sharing ? "Replace invitation" : "Create invitation"}
-                </button>
-              </div>
-              <div className="meetActions">
-                {host.sharing && (
-                  <button
-                    className="textAction"
-                    type="button"
-                    disabled={pending || offline}
-                    onClick={() => startDialog("revoke")}
-                  >
-                    Revoke invitation
-                  </button>
-                )}
-                <button
-                  className="textAction stop"
-                  type="button"
-                  disabled={pending || offline}
-                  onClick={() => startDialog("end")}
-                >
-                  {host.phase === "waiting" ? "Cancel meeting" : "End meeting"}
-                </button>
-              </div>
-            </>
-          ) : state.kind === "pending" ? (
-            <>
-              <div className="kicker">
-                <Icon name="clock" />
-                Admission requested
-              </div>
-              <h1 ref={heading} tabIndex={-1}>
-                Waiting for approval
-              </h1>
-              <p className="lead">
-                Your request is pending. It expires by {time(state.until)}. You haven’t entered the
-                meeting.
-              </p>
-              <div className="meetActions">
-                <button
-                  className="outline"
-                  type="button"
-                  disabled={pending || offline}
-                  onClick={() => void run("state", { room: state.room })}
-                >
-                  <Icon name="refresh" />
-                  Check status
-                </button>
-                <button
-                  type="button"
-                  className="textAction stop"
-                  disabled={pending || offline}
-                  onClick={() => ownerAction("withdraw")}
-                >
-                  Cancel request
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="kicker">
-                <Icon name="check" />
-                No active request
-              </div>
-              <h1 ref={heading} tabIndex={-1}>
-                {state.kind === "withdrawn" ? "Request cancelled" : "Meeting access ended"}
-              </h1>
-              {state.kind === "closed" && (
-                <p className="lead">The meeting, invitation or request has closed or expired.</p>
-              )}
-              <button type="button" className="primary" disabled={pending} onClick={home}>
-                Back to home
-              </button>
-            </>
-          )}
-          {live && (
-            <p className="context">
-              Approval, audio and video aren’t available in this local version.
-            </p>
-          )}
-          {busy && busy !== "home" && (
-            <span role="status" className="pending">
-              Updating…
-            </span>
-          )}
-          <Feedback message={error} id="meet-error" />
-          {error && (
-            <button type="button" className="textAction" disabled={pending} onClick={home}>
-              Refresh my meetings
-            </button>
-          )}
-          {offline && (
-            <div role="alert">
-              <p>Connection interrupted. Status may have changed.</p>
-              <button type="button" className="textAction" disabled={pending} onClick={again}>
-                <Icon name="refresh" />
-                Try again
-              </button>
-            </div>
-          )}
-        </div>
-        <img className="meetArt" src={new URL("./tide.svg", import.meta.url).href} alt="" />
-      </main>
-      {dialog && (
+              </>
+            )}
+            {feedback}
+          </div>
+          <img className="meetArt" src={new URL("./tide.svg", import.meta.url).href} alt="" />
+        </main>
+      )}
+      {dialog && (dialog === "new" || host) && (
         <ConfirmMeeting
           mode={dialog}
           restricted={restricted}
-          lobby={host?.phase === "waiting"}
+          lobby={!active}
           dismiss={() => setDialog(null)}
           confirm={() => confirm(dialog)}
         />

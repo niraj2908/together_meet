@@ -2,7 +2,7 @@
 
 Stage 2.0 design. Default deny. The [backend policy](../../apps/api/src/domain/meeting-policy.ts) implements the connected meeting role check for moderation, end, delegation, self-publishing and chat. It denies every other action, including all specialist permissions below. The table describes the complete proposed checks for future services.
 
-[Stage 2.3A](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) implements a local subset. Only the bound owner opens, starts, replaces or revokes invitations, cancels or ends an instant meeting. Only a live registered account can submit a link or code, see its own pending status or withdraw. General invitations require no verified address. Registration alone cannot confer host powers. Anonymous hosting requires an explicit restricted grant, even when launched by an unverified account. No approval, participant details, delegation or media rights are exposed.
+[Local moderation](../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) restricts start, invitation management and end to the creating owner. Both hosts and accepted co-hosts can admit, reject, lock and remove ordinary attendees. Only verified hosts can invite a verified, connected registered attendee to co-host. Both require fresh credential proof through recent sign-in. Only the target can accept, and only the registered host can demote. Anonymous owners cannot delegate. Waiting guests and accounts see only their own request. Co-hosts have no transfer, invitation, end or media authority.
 
 ## How to decide
 

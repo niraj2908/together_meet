@@ -1,3 +1,4 @@
+export * from "./control.ts";
 export * from "./instant.ts";
 export * from "./auth.ts";
 

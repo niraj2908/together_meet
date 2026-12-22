@@ -22,6 +22,8 @@ import {
 } from "./fixtures.ts";
 import { sessionTests } from "./sessions.ts";
 import { authenticationTests, offlineAuth } from "./auth.ts";
+import { control } from "../../apps/api/src/database/control.ts";
+import { controlTests } from "./control.ts";
 import { instantTests } from "./instant.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
@@ -62,7 +64,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0008_bad.sql",
+        name: "0009_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -217,6 +219,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   await authenticationTests(t, owner, app);
   await securityTests(t, owner, app);
   await instantTests(t, owner, app);
+  await controlTests(t, owner, app);
 
   await t.test("A and B · last seat both orders and duplicate principal", async () => {
     const times: number[] = [];
@@ -532,6 +535,11 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
 
   await t.test("K · restart, restricted logical backup and isolated restore", async () => {
     const q = await seed(owner);
+    // A public control restore also requires an identity, unlike legacy seat-only trials.
+    await sql(owner, "INSERT INTO tm.email_identity(account,email) VALUES($1,$2)", [
+      q.account,
+      `${q.account}@example.invalid`,
+    ]);
     const cmd = reserve(q);
     assert.equal((await run(cmd)).code, "reserved");
     assert.equal((await run({ ...context(q, q.host, q.a), action: "remove" })).code, "ok");
@@ -547,6 +555,15 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     const offline = new Database("test");
     try {
       await assert.rejects(sessions(offline).lookup(q.session.handle), /database_unavailable/);
+      await assert.rejects(
+        control(
+          offline,
+          { account: q.session.handle, guest: null, host: null, pre: null },
+          "restore",
+          {},
+        ),
+        /database_unavailable/,
+      );
       assert.equal(offline.busy, 0);
     } finally {
       await offline.close();
@@ -559,6 +576,17 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     const migration = new Database("test", "migration");
     try {
       const read = (text: string, values: unknown[] = []) => sql(admin, text, values);
+      assert.deepEqual(
+        (
+          await control(
+            runtime,
+            { account: q.session.handle, guest: null, host: null, pre: null },
+            "restore",
+            {},
+          )
+        ).result,
+        { kind: "idle" },
+      );
       assert.equal(
         Number((await read("SELECT deadline FROM tm.room WHERE id=$1", [q.room]))[0].deadline),
         q.deadline,

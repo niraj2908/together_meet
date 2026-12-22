@@ -91,7 +91,7 @@ async function diagnostics() {
     return reply.type("text/event-stream").send(stream);
   });
 
-  for (const path of ["/", "/join", "/signup", "/security", "/diagnostics"])
+  for (const path of ["/", "/join", "/guest", "/host", "/signup", "/security", "/diagnostics"])
     app.get(path, { exposeHeadRoute: path === "/join" }, async (_request, reply) =>
       reply
         .type("text/html; charset=utf-8")

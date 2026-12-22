@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.3B · 2026-12-22
+
+[Guest admission and moderation](docs/reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) adds room-bound guest sessions, a live waiting room, control connections, bulk and individual moderation, lock, recovery and consent-based verified co-host delegation. Migration 0008 extends the existing transactional admission protocol. Real media, public service and production identity verification remain out of scope.
+
 ## Stage 2.3A · 2026-12-22
 
 [Instant meetings and invitations](docs/reports/STAGE_02_3A_MEETING_FOUNDATION.md) adds the meeting homepage, restricted one-room hosting, verified-owner checks, link and code sharing, pending account requests, cancellation and closure. Migration 0007 reuses the session and admission boundaries. Approval, guest attendance and media remain outside this stage.

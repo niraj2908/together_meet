@@ -1,5 +1,12 @@
 import Fastify, { type FastifyReply } from "fastify";
-import { health, meetingActions, meetingPath, securityActions } from "@together/contracts";
+import {
+  health,
+  controlPath,
+  controls,
+  meetingActions,
+  meetingPath,
+  securityActions,
+} from "@together/contracts";
 import { host } from "./config.ts";
 import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
 
@@ -50,7 +57,8 @@ export function createApp(auth?: LocalAuth) {
     const acceptsJson =
       auth &&
       request.method === "POST" &&
-      (meetingActions.some((name) => request.routeOptions.url === meetingPath + name) ||
+      (controls.some((name) => request.routeOptions.url === controlPath + name) ||
+        meetingActions.some((name) => request.routeOptions.url === meetingPath + name) ||
         ["register", "login", "logout", ...securityActions].some(
           (name) => request.routeOptions.url === `${prefix}/${name}`,
         ));

@@ -6,7 +6,7 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
-Together Meet runs local accounts, instant lobbies, invitation links and admission requests alongside diagnostics and a health API. Approval, media, encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
+Together Meet runs local accounts, instant lobbies, invitation links and moderated guest or account admission alongside diagnostics and a health API. Media, encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
 
 [Stage 2.0](docs/reports/STAGE_02_0_IDENTITY_FOUNDATION.md) adds backend policy tests for meeting limits, admission, roles and reconnection. Run them with `pnpm test`. The [identity model](docs/architecture/IDENTITY_MODEL.md), [meeting lifecycle](docs/architecture/MEETING_LIFECYCLE.md), [authorization matrix](docs/security/AUTHORIZATION_MATRIX.md) and [session design](docs/security/SESSION_SECURITY.md) describe future enforcement. No database, provider setup or credentials are needed.
 
@@ -27,9 +27,9 @@ pnpm check
 pnpm dev
 ```
 
-Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup). Use disposable local credentials on a trusted machine only. Loopback HTTP cookies are shared across ports. For account and meeting operations, first follow [database setup](docs/engineering/DATABASE_DEVELOPMENT.md) through `pnpm db:verify dev` including migration 0007. On later starts run `pnpm db:up dev` before `pnpm dev` and `pnpm db:down dev` after stopping the app. Diagnostics work with PostgreSQL offline.
+Open [sign in](http://127.0.0.1:5173/) or [sign up](http://127.0.0.1:5173/signup). Use disposable local credentials on a trusted machine only. Loopback HTTP cookies are shared across ports. For account and meeting operations, first follow [database setup](docs/engineering/DATABASE_DEVELOPMENT.md) through `pnpm db:verify dev` including migration 0008. On later starts run `pnpm db:up dev` before `pnpm dev` and `pnpm db:down dev` after stopping the app. Diagnostics work with PostgreSQL offline.
 
-[Stage 2.3A](docs/reports/STAGE_02_3A_MEETING_FOUNDATION.md) adds **New meeting**. Local addresses are unverified, so explicitly choose restricted hosting or **Host without an account**. Start within ten minutes, keep the host page visible and share only with another browser profile on this machine. Copy the invitation when generated. Reloading requires replacement to get a new link. Opening a link, signing in and pressing **Join** requests approval. The applicant can check status or withdraw. Moderation and calls are unavailable.
+[Local meetings](docs/reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) work across separate browser profiles on the same machine. Choose **New meeting** or **Host without an account**, then start within ten minutes. Local signups are unverified and use restricted hosting. Copy the link or code when generated. Replace older registered-only invitations to enable guests. Open the link and choose **Join as guest** or sign in and request entry. Use the waiting room to admit or reject, manage participants, lock or end. Keep the host page open. A minute without host contact can end a meeting. Audio and video are unavailable.
 
 After signing in, choose [Account security](http://127.0.0.1:5173/security) to see active browser sessions, sign out individual sessions, sign out others or end every session. Confirm these actions with your current password. Changing your password requires signing in again on every browser. See the [review report](docs/reports/STAGE_02_2C_1_ACCOUNT_SECURITY.md).
 

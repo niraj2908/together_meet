@@ -17,3 +17,4 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 - [0005 · Transactional storage and hosting alternatives](ADR-0005-database-engine.md)
 - [0006 · Database access](ADR-0006-database-access.md)
 - [0007 · Authentication strategy](ADR-0007-authentication-strategy.md)
+- [0008 · Local meeting state delivery](ADR-0008-meeting-updates.md)

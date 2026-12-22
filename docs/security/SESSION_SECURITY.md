@@ -1,6 +1,6 @@
 # Sessions, invitations and request boundaries
 
-The [local password flow](../reports/STAGE_02_2B_AUTHENTICATION.md) uses the Stage 2.2A session store. Verification, recovery, provider linking, production transport, guest attendees, targeted invitations and media remain design requirements. See the [authentication gates](../architecture/decisions/ADR-0007-authentication-strategy.md).
+The [local password flow](../reports/STAGE_02_2B_AUTHENTICATION.md) uses the Stage 2.2A session store. Verification, recovery, provider linking, production transport, targeted invitations and media remain design requirements. See the [authentication gates](../architecture/decisions/ADR-0007-authentication-strategy.md).
 
 ## Implemented account store
 
@@ -42,7 +42,9 @@ Rotate on sign-in, privilege change, recovery and explicit renewal. Retire the o
 
 ## Shareable invitations
 
-[Local implementation](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) covers general registered-audience invitations only. The anonymous owner has an independent random 256-bit HttpOnly cookie plus the creating account session or the same anonymous browser context. Only its SHA-256 digest is stored. Starting or changing an invitation counts as host activity. A presence check never renews login or restricted idle time. The original account cutoff caps device authority even after renewal. The anonymous browser context can expire earlier than the one-hour maximum. Lost credentials cannot be reissued from a locator.
+[Local implementation](../reports/STAGE_02_3A_MEETING_FOUNDATION.md) originally issued registered-only links. The anonymous owner has an independent random 256-bit HttpOnly cookie plus the creating account session or the same anonymous browser context. Only its SHA-256 digest is stored. Starting or changing an invitation counts as host activity. A presence check never renews login or restricted idle time. The original account cutoff caps device authority even after renewal. The anonymous browser context can expire earlier than the one-hour maximum. Lost credentials cannot be reissued from a locator.
+
+New general invitations also accept a guest request. Use a separate random 256-bit HttpOnly guest cookie plus the same pre-login context, origin and CSRF proof. Sign-in replaces that context. The guest cookie alone grants nothing. Database checks cap guest access at ten minutes idle, one hour absolute, and meeting closure. Only an explicit stay action near expiry can renew guest idle time. The pre-login context may expire sooner. Losing the response before the cookie arrives cannot recover the grant by name or link. Wait for expiry or ask the moderator to reject the pending entry. [Watches](../architecture/decisions/ADR-0008-meeting-updates.md) never renew authentication. A failed proof requires bootstrap. Accepted delegation changes meeting membership revision only, without conferring new account privileges.
 
 Apply the trial limits below as one shared loopback bucket. PostgreSQL serializes creation quotas and lookup failures with separate transaction locks. Progressive backoff refuses lookups during the cooldown. The API also limits creation, sharing and join independently to eight requests per session per minute and 40 per process for each action group. Signed-out browsers share a single local budget. No IP address is needed. Targeted links, QR, scheduled links and distributed enforcement remain future work.
 

@@ -1,0 +1,286 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  controlEvent,
+  controlPath,
+  type Control,
+  type ControlBody,
+  type Person,
+  type Snapshot,
+  type Terminal,
+} from "@together/contracts";
+
+export async function sendControl(
+  op: Control,
+  input: ControlBody,
+  csrf: string,
+  signal: AbortSignal,
+) {
+  const response = await fetch(controlPath + op, {
+    method: "POST",
+    cache: "no-store",
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+    referrerPolicy: "same-origin",
+    headers: { "content-type": "application/json", "x-csrf-token": csrf },
+    body: JSON.stringify(input),
+    signal,
+  });
+  const data: unknown = await response.json();
+  if (!controlEvent(data) || response.ok === "error" in data) throw new Error("invalid_response");
+  return data;
+}
+export function notice(previous: Snapshot | null, next: Snapshot) {
+  if (next.outcome.startsWith("bulk:")) {
+    const [, accepted, skipped] = next.outcome.split(":");
+    return `${accepted} approved. ${skipped} still waiting.`;
+  }
+  if (!previous) return "";
+  if (previous.locked !== next.locked) return next.locked ? "Meeting locked." : "Meeting unlocked.";
+  if (next.role !== previous.role)
+    return next.role === "coHost" ? "You’re a co-host." : "You’re a participant.";
+  if (next.status === "connected" && previous.status !== "connected")
+    return previous.status === "reconnecting" ? "Connection restored." : "You’re in the meeting.";
+  if (next.count > previous.count) return "Participant joined.";
+  if (next.count < previous.count) return "Participant left or was removed.";
+  const before = new Set(previous.people.filter((p) => p.state === "waiting").map((p) => p.id));
+  const count = next.people.filter((p) => p.state === "waiting" && !before.has(p.id)).length;
+  return count === 0 ? "" : count === 1 ? "New request to join." : `${count} new requests to join.`;
+}
+
+export function useLive(csrf: string, restore: boolean, expire: () => void, guestEntry: boolean) {
+  const [view, setView] = useState<Snapshot | null>(null);
+  const [ended, setEnded] = useState<Terminal["reason"] | null>(null);
+  const [checked, setChecked] = useState(!restore);
+  const [lost, setLost] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState("");
+  const current = useRef<Snapshot | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const clock = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const retries = useRef(0);
+  const tag = useRef("");
+  const room = useRef("");
+  const mutation = useRef(false);
+
+  function stop() {
+    clearTimeout(clock.current);
+    pending.current?.abort();
+    pending.current = null;
+  }
+  function schedule(ms: number) {
+    clearTimeout(clock.current);
+    clock.current = setTimeout(tick, ms);
+  }
+  function close(reason: Terminal["reason"] | null) {
+    stop();
+    setEnded(reason);
+    setLost(false);
+    setMessage("");
+    setChecked(true);
+    setWorking(false);
+    retries.current = 0;
+    current.current = null;
+    room.current = "";
+    tag.current = "";
+    mutation.current = false;
+    setView(null);
+  }
+  async function read(op: Control, body: ControlBody = {}, action = false) {
+    if (mutation.current) return;
+    stop();
+    mutation.current = action;
+    if (action) {
+      setWorking(true);
+      setMessage("");
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = setTimeout(() => controller.abort(), op === "watch" ? 9500 : 8000);
+    try {
+      const event = await sendControl(
+        op,
+        op === "restore" ? { scope: guestEntry ? "guest" : "host" } : body,
+        csrf,
+        controller.signal,
+      );
+      if (pending.current !== controller) return;
+      if ("error" in event) {
+        if (event.error === "expired" || event.error === "forbidden") {
+          close("expired");
+          expire();
+          return;
+        }
+        if (event.error === "limited" || event.error === "unavailable") throw new Error();
+        if (op === "restore" || op === "sync" || op === "watch") {
+          close("expired");
+          return;
+        }
+        setMessage(
+          event.error === "capacity_full"
+            ? "All seats are taken."
+            : event.error === "locked"
+              ? "The meeting is locked."
+              : "That action is no longer available. Checking the latest state.",
+        );
+        tag.current = "";
+        schedule(900);
+        return;
+      }
+      if (event.kind === "terminal") {
+        close(event.reason);
+        return;
+      }
+      if (event.kind === "idle") {
+        close(null);
+        return;
+      }
+      if (event.kind === "lobby") throw new Error();
+      const prev = current.current;
+      if (event.kind === "unchanged" && (event.tag !== tag.current || !prev)) throw new Error();
+      const data = event.kind === "update" ? event.data : prev;
+      if (!data || (room.current && data.room !== room.current)) throw new Error();
+      if (
+        prev &&
+        (data.version < prev.version || data.revision < prev.revision || data.self !== prev.self)
+      ) {
+        close("expired");
+        return;
+      }
+      const next = event.kind === "unchanged" ? { ...data, now: event.now } : data;
+      const update = notice(prev, next);
+      if (retries.current) setMessage("Connection restored.");
+      else if (update) setMessage(update);
+      else if (action)
+        setMessage(
+          op === "reject"
+            ? "Request rejected."
+            : op === "admit"
+              ? "Entry approved."
+              : op === "remove"
+                ? "Participant removed."
+                : op === "offer"
+                  ? "Co-host invitation sent."
+                  : op === "demote"
+                    ? "Co-host access removed."
+                    : "",
+        );
+      tag.current = event.tag;
+      room.current = data.room;
+      current.current = next;
+      retries.current = 0;
+      setLost(false);
+      setChecked(true);
+      setView(next);
+      const auto =
+        next.status === "reconnecting" ||
+        ((next.status === "approved" || next.status === "admitted") && next.now < next.until);
+      schedule(auto ? 80 : 180 + Math.random() * 150);
+    } catch {
+      if (pending.current !== controller) return;
+      setLost(true);
+      tag.current = "";
+      // Only synchronization is retried. The next snapshot resolves ambiguous writes.
+      retries.current = Math.min(6, retries.current + 1);
+      schedule(Math.min(12000, 500 * 2 ** retries.current) * (0.8 + Math.random() * 0.4));
+    } finally {
+      clearTimeout(timeout);
+      if (pending.current === controller) {
+        pending.current = null;
+        mutation.current = false;
+        setWorking(false);
+      }
+    }
+  }
+  function command(op: Control, target?: Person, base = current.current) {
+    if (!base || mutation.current) return;
+    void read(
+      op,
+      {
+        room: base.room,
+        revision: String(base.revision),
+        version: String(base.version),
+        key: crypto.randomUUID(),
+        ...(target ? { target: target.id, expected: String(target.revision) } : {}),
+      },
+      true,
+    );
+  }
+  const tick = useEffectEvent(() => {
+    const state = current.current;
+    if (!room.current) {
+      void read("restore");
+      return;
+    }
+    if (!state || !tag.current) {
+      void read("sync", { room: room.current });
+      return;
+    }
+    if (
+      state.status === "approved" ||
+      state.status === "admitted" ||
+      state.status === "reconnecting"
+    ) {
+      command(
+        state.status === "approved" ? "redeem" : state.status === "admitted" ? "connect" : "resume",
+      );
+      return;
+    }
+    void read("watch", { room: room.current, tag: tag.current });
+  });
+  const resume = useEffectEvent(() => {
+    if ((room.current || !checked) && !mutation.current)
+      void read(room.current ? "sync" : "restore", room.current ? { room: room.current } : {});
+  });
+  const start = useEffectEvent(() => {
+    if (restore) void read("restore");
+  });
+  const cleanup = useEffectEvent(stop);
+  const restart = useEffectEvent(() => {
+    stop();
+    schedule(1000);
+  });
+  useEffect(() => {
+    start();
+    const wake = () => {
+      if (!document.hidden) resume();
+    };
+    const offline = () => {
+      if (room.current) {
+        setLost(true);
+        retries.current = 1;
+        tag.current = "";
+        if (!mutation.current) {
+          restart();
+        }
+      }
+    };
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      cleanup();
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, []);
+  return {
+    view,
+    ended,
+    lost,
+    working,
+    message,
+    checked,
+    command,
+    close,
+    open: (ref: string) => {
+      if (!current.current) setChecked(false);
+      room.current = ref;
+      tag.current = "";
+      void read("sync", { room: ref });
+    },
+    retry: () =>
+      void read(room.current ? "sync" : "restore", room.current ? { room: room.current } : {}),
+  };
+}
