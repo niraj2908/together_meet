@@ -1,0 +1,271 @@
+// Opt-in Chrome smoke test. No debugging TCP port, proof endpoint, mailbox file or real email.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { diagnostics } from "../../tools/dev.ts";
+import { status } from "../../tools/cluster.ts";
+import { checkSpace } from "../../tools/resources.ts";
+
+assert.ok(
+  process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
+);
+await status("test");
+const output = resolve(".cache/verification-review");
+checkSpace("browser", [output]);
+mkdirSync(output, { recursive: true, mode: 0o700 });
+assert.equal(realpathSync(output), output);
+const port = 5217;
+process.env.API_PORT = String(port);
+const email = `review.${randomUUID()}@example.invalid`;
+const password = randomBytes(24).toString("hex");
+const next = randomBytes(24).toString("hex");
+let code = "";
+const app = await diagnostics({
+  async deliver(address, value) {
+    if (address !== email) throw new Error();
+    code = value;
+  },
+});
+try {
+  const origin = await app.listen({ host: "127.0.0.1", port });
+  const profile = mkdtempSync(resolve(output, "profile-"));
+  const chrome = spawn(
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    [
+      "--headless",
+      "--disable-background-networking",
+      "--no-first-run",
+      "--disable-sync",
+      "--disable-component-update",
+      "--no-default-browser-check",
+      "--mute-audio",
+      "--use-fake-device-for-media-stream",
+      "--remote-debugging-pipe",
+      `--user-data-dir=${profile}`,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },
+  );
+  const closed = new Promise<void>((done) => chrome.once("close", () => done()));
+  let sessionId: string | undefined,
+    serial = 0,
+    buffer = "";
+  type Result = {
+    targetId: string;
+    sessionId: string;
+    data: string;
+    result: { value: unknown };
+    exceptionDetails?: unknown;
+  };
+  const pending = new Map<number, (response: { result: Result; error?: unknown }) => void>();
+  const writer = chrome.stdio[3],
+    reader = chrome.stdio[4];
+  assert.ok(reader && "setEncoding" in reader && writer && "write" in writer);
+  reader.setEncoding("utf8").on("data", (chunk: string) => {
+    buffer += chunk;
+    for (let end = buffer.indexOf("\0"); end >= 0; end = buffer.indexOf("\0")) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      pending.get(message.id)?.(message);
+      pending.delete(message.id);
+    }
+  });
+  chrome.on("error", () => writer.destroy());
+  function cmd(method: string, params: Record<string, unknown> = {}) {
+    const id = ++serial;
+    return new Promise<Result>((done, fail) => {
+      const timeout = setTimeout(() => {
+        pending.delete(id);
+        fail(new Error(method));
+      }, 10000);
+      pending.set(id, (msg) => {
+        clearTimeout(timeout);
+        if (msg.error) fail(new Error(method));
+        else done(msg.result);
+      });
+      if (writer && "write" in writer)
+        writer.write(`${JSON.stringify({ method, id, params, sessionId })}\0`);
+    });
+  }
+  async function view(expression: string) {
+    const r = await cmd("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+      userGesture: true,
+    });
+    if (r.exceptionDetails) throw new Error("browser operation failed");
+    return r.result.value;
+  }
+  async function until(expr: string, name: string) {
+    for (let i = 0; i < 120; i++) {
+      if (await view(`Boolean(${expr})`)) return;
+      await wait(75);
+    }
+    throw new Error(`Timed out on ${name}`);
+  }
+  const select = (s: string) => `document.querySelector(${JSON.stringify(s)})`;
+  const element = (s: string) => until(select(s), s);
+  async function click(s: string) {
+    await until(`${select(s)} && !${select(s)}.disabled`, s);
+    await view(`${select(s)}.click()`);
+  }
+  async function enter(s: string, value: string) {
+    await element(s);
+    await view(`${select(s)}.value="";${select(s)}.focus()`);
+    await cmd("Input.insertText", { text: value });
+  }
+  async function sign(secret: string) {
+    await enter("#email", email);
+    await enter("#password", secret);
+    await click(".primary");
+  }
+  async function size(width: number, height: number) {
+    await cmd("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 800,
+    });
+    await wait(120);
+    assert.ok(
+      await view(
+        "document.documentElement.scrollWidth<=innerWidth && [...document.querySelectorAll('dialog[open],.settingsBody,.field')].every(n=>n.scrollWidth<=n.clientWidth+1)",
+      ),
+    );
+  }
+  async function shot(name: string) {
+    await view(
+      "document.querySelectorAll('bdi').forEach(el=>el.textContent='••••••@example.invalid')",
+    );
+    assert.ok(
+      await view(
+        "!document.body.innerText.includes('@') || document.body.innerText.split('••••••@example.invalid').join('').indexOf('@')<0",
+      ),
+    );
+    assert.ok(
+      await view("[...document.querySelectorAll('input:not([hidden])')].every(el=>!el.value)"),
+    );
+    writeFileSync(
+      resolve(output, `${name}.png`),
+      Buffer.from((await cmd("Page.captureScreenshot")).data, "base64"),
+      { mode: 0o600 },
+    );
+  }
+  async function settings() {
+    await click("summary[aria-label='Account menu']");
+    await click(".meetMenu button");
+    await element(".sessionSection");
+  }
+  try {
+    const { targetId } = await cmd("Target.createTarget", { url: "about:blank" });
+    sessionId = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+    await cmd("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-color-scheme", value: "light" },
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ],
+    });
+    await cmd("Page.navigate", { url: `${origin}/signup` });
+    await wait(340);
+    await element(".guidance");
+    await sign(password);
+    await element(".notice");
+    await sign(password);
+    await element(".newMeeting");
+    await settings();
+    await size(1440, 900);
+    await shot("settings");
+    await click(".securityIdentity button");
+    await element("#currentPassword");
+    await shot("request");
+    await enter("#currentPassword", password);
+    await click(".verifyDialog .primary");
+    await element("#code");
+    assert.ok(code.length === 32);
+    assert.ok(
+      await view(
+        "document.activeElement.id==='code' && document.getElementById('resend').disabled",
+      ),
+    );
+    for (const dark of [false, true]) {
+      if (dark) {
+        await cmd("Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key: "Escape",
+          windowsVirtualKeyCode: 27,
+        });
+        await until(
+          "!document.querySelector('dialog[open]') && document.activeElement.matches('.securityIdentity button')",
+          "dialog return",
+        );
+        await click(".scheme");
+        await click(".securityIdentity button");
+        await element("#code");
+      }
+      assert.equal(await view("document.querySelector('.account').dataset.dark"), String(dark));
+      for (const [w, h] of [
+        [320, 650],
+        [390, 844],
+        [768, 1024],
+        [1280, 720],
+        [1440, 900],
+      ] as const) {
+        await size(w, h);
+        assert.ok(
+          await view(
+            "document.querySelector('dialog').getBoundingClientRect().bottom<=innerHeight",
+          ),
+        );
+        if (w >= 390)
+          assert.ok(
+            await view(
+              "document.querySelector('dialog').scrollHeight<=document.querySelector('dialog').clientHeight+1",
+            ),
+          );
+        if ((w === 390 && !dark) || (w === 1280 && dark))
+          await shot(dark ? "pending-dark" : "pending-mobile");
+      }
+    }
+    await click(".verifyDialog .primary");
+    await until(
+      "document.querySelector('#code')?.getAttribute('aria-invalid')==='true'",
+      "invalid entry",
+    );
+    await enter("#code", code);
+    await enter("#currentPassword", password);
+    await enter("#newPassword", next);
+    await enter("#confirmation", next);
+    await click(".verifyDialog .primary");
+    await until(
+      "document.querySelector('.notice')?.innerText.includes('Test address verified')",
+      "verification",
+    );
+    code = "";
+    await sign(next);
+    await settings();
+    await until(
+      "document.querySelector('.securityIdentity [data-verified=true]') && !document.querySelector('.securityIdentity button')",
+      "verified identity",
+    );
+    await shot("verified");
+    assert.ok(
+      await view(
+        "!localStorage.length && !sessionStorage.length && !document.cookie && performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin&&!new URL(r.name).search)",
+      ),
+    );
+    console.log("Chrome verification passed, 5 viewports × 2 themes, 5 masked images");
+  } finally {
+    if (chrome.exitCode === null && chrome.signalCode === null)
+      writer.write(`${JSON.stringify({ id: ++serial, method: "Browser.close" })}\0`);
+    const timeout = setTimeout(() => chrome.kill("SIGKILL"), 3000);
+    await closed;
+    clearTimeout(timeout);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+} finally {
+  await app.close();
+}

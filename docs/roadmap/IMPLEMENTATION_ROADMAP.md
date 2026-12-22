@@ -28,7 +28,15 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 
 Review the [matrix](../product/FEATURE_MATRIX.md) at each gate. Do not represent a partial pilot as full product readiness.
 
+## Product-wide UI/UX milestone · deferred
+
+Reserve comprehensive visual redesign, illustration changes, decorative motion and nonessential styling refinements for a separately authorized review across the product. Record specific opportunities here as they arise. Evaluate shared components across representative workflows against the [design system](../design/DESIGN_SYSTEM.md), [accessibility requirements](../design/ACCESSIBILITY.md) and [performance budgets](../engineering/PERFORMANCE_BUDGETS.md).
+
+Every feature still ships with usable responsive controls, keyboard access, clear warnings and consent, recoverable errors and browser regression evidence. Fix defects affecting these requirements in the feature milestone.
+
 ## Remaining Stage 2, in dependency order
+
+[Stage 2.5A](../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) proves the synthetic challenge lifecycle only. The I1 gate still requires real delivery and independent ownership proof, safe reclaim of a pre-registered address, stale backup suppression and operational expiry. Keep restricted hosting and all existing gates below.
 
 These work packages prioritize existing requirements. None authorizes infrastructure or the next implementation.
 

@@ -6,6 +6,7 @@ import {
   type SecurityAction,
   type SessionList,
 } from "@together/contracts";
+import { Verification } from "./verification.tsx";
 import { sessionSummary, replacementProblem } from "./presentation.ts";
 import { BrandBar, call, errors, Icon, PasswordField, Feedback } from "./account-ui.tsx";
 
@@ -87,6 +88,7 @@ function SessionRow({
 
 export default function Security({ auth, dark, toggle, leave }: Props) {
   const [data, setData] = useState<SessionList | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [error, setError] = useState("");
   const [field, setField] = useState("");
@@ -293,8 +295,24 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 <bdi>{data.email}</bdi>
                 <span data-verified={data.verified}>
                   <Icon name="mail" />
-                  {data.verified ? "Email verified" : "Email unverified"}
+                  {data.verified
+                    ? data.email.endsWith("@example.invalid")
+                      ? "Test address verified"
+                      : "Email verified"
+                    : "Email unverified"}
                 </span>
+                {!data.verified && (
+                  <button
+                    className="textAction"
+                    type="button"
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      setVerifying(true);
+                    }}
+                  >
+                    Verify email
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -396,6 +414,9 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               </div>
             </section>
           </>
+        )}
+        {verifying && data && (
+          <Verification auth={auth} exit={leave} close={() => setVerifying(false)} />
         )}
         {choice && (
           <dialog

@@ -22,6 +22,8 @@ Run `pnpm build` and measure raw and gzip bytes per emitted asset using the pinn
 
 The final preview redesign at `a81c32c` supersedes those pre-redesign delivery figures. Using the same Node gzip method the entry is 74,661 B and the initial static total 87,024 B. Meetings is 9,366 B and device preview 5,717 B, both deferred. Keep media negotiation, codec helpers, effects and model payloads off initial routes. Count the first authorized media load separately in startup and CPU measurements.
 
+[Stage 2.5A](../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) measures 74,845 B entry JavaScript (+184 B) and 87,270 B initial static gzip (+246 B). Shared response handling and compact dialog styling load initially. The verification flow stays in the 4,906 B lazy security chunk. No delivery polling, new runtime dependency or extra pool.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

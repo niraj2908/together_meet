@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5A](docs/reports/STAGE_02_5A_EMAIL_VERIFICATION.md) adds **Account security → Verify email**. Normal local use explains why delivery is unavailable. Only the [isolated test harness](docs/engineering/TESTING_STRATEGY.md) exercises offline codes, mandatory password replacement and sign-out everywhere. It sends no mail and proves no real mailbox ownership.
+
 Together Meet runs local accounts, instant lobbies, invitation links and moderated guest or account admission alongside diagnostics and a health API. An optional local preview checks devices. Meeting media transmission, encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.
 
 [Stage 2.4](docs/architecture/MEDIA_ARCHITECTURE.md) specifies the proposed media path, [candidate trade-offs](docs/architecture/decisions/ADR-0009-media-pilot.md), [capacity estimates](docs/infrastructure/MEDIA_CAPACITY.md) and [release tests](docs/engineering/MEDIA_VALIDATION.md). [Stage 2.4-R1](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md) defines voice and video modes, constrained listening and conditions for safe degradation. No SFU or relay has been chosen or deployed.

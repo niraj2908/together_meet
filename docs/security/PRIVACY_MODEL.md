@@ -6,6 +6,8 @@ The [device preview](../reports/STAGE_02_3C_DEVICE_PREVIEW.md) starts with both 
 
 The loopback account shell includes lobby navigation and limits camera, microphone and speaker selection to self. Diagnostics and API responses keep capture disabled. Display capture remains disabled. Review the separate production document policy before any deployment.
 
+[Verification](SESSION_SECURITY.md) is an identity check. It confers no consent to contact, access recordings or process content. The test-only inbox holds synthetic proof in memory and has no public retrieval interface. A live provider requires separate disclosure, retention review and control of address metadata.
+
 ## Consent state
 
 Start off. Show purpose, data, recipients, location, retention and withdrawal method. Obtain separate affirmative grants from affected participants for local recording, transcription, external AI by provider and task, and assistant access. Refusal preserves ordinary participation. Bind grants to membership revision and purpose. A new participant, changed processor or stale state pauses the affected processing until renewed approval.

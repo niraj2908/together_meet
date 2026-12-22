@@ -31,6 +31,14 @@ async function main() {
     dbSpace("db-clean", directory(env));
     const maintenance = new Database(env, meetings ? "migration" : "issuer");
     try {
+      if (!meetings) {
+        const count = await maintenance.transaction(
+          async (c) => (await c.query("SELECT tm.clean_email_challenges() AS n")).rows[0]?.n,
+        );
+        if (!Number.isInteger(count) || count < 0 || count > 16)
+          throw new DatabaseError("invalid_cleanup");
+        console.log(env, "expired email challenges retired", count);
+      }
       let count = 0;
       while (count < 16) {
         const changed = await maintenance.transaction(async (c) => {
@@ -85,9 +93,11 @@ async function main() {
               AND has_function_privilege('tm.current_email(bytea)','EXECUTE')
               AND has_function_privilege('tm.security_list(bytea)','EXECUTE')
               AND has_function_privilege('tm.secure_action(bytea,text,uuid,bytea,bytea,bytea)','EXECUTE')
+              AND has_function_privilege('tm.email_proof(text,bytea,text,bytea,bytea,bytea,bytea)','EXECUTE')
+              AND has_function_privilege('tm.clean_email_challenges()','EXECUTE')
               AND has_function_privilege('tm.clean_one_session()','EXECUTE')
               AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-                AND has_function_privilege(oid,'EXECUTE'))=7 END`);
+                AND has_function_privilege(oid,'EXECUTE'))=9 END`);
             if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
           });
         } finally {

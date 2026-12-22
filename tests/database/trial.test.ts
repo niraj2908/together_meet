@@ -25,6 +25,7 @@ import { authenticationTests, offlineAuth } from "./auth.ts";
 import { control } from "../../apps/api/src/database/control.ts";
 import { controlTests } from "./control.ts";
 import { instantTests } from "./instant.ts";
+import { verificationTests } from "./verification.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
 
@@ -64,7 +65,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0009_bad.sql",
+        name: "0010_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -218,6 +219,12 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   await sessionTests(t, owner, app);
   await authenticationTests(t, owner, app);
   await securityTests(t, owner, app);
+  assert.equal(
+    (await inspect("SELECT 1 FROM tm.email_identity JOIN tm.password_credential USING(account)"))
+      .length,
+    3,
+  );
+  const evidence = await verificationTests(t, owner, app);
   await instantTests(t, owner, app);
   await controlTests(t, owner, app);
 
@@ -603,6 +610,10 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         .map((r) => r.id)
         .filter((id) => id !== q.account);
       assert.ok(keep.length > 0);
+      assert.equal(
+        (await read("SELECT 1 FROM tm.email_challenge WHERE address=$1", [evidence.other])).length,
+        1,
+      );
       const archive = postgresTool("test", "pg_dump", [
         "-w",
         "-Fc",
@@ -643,8 +654,18 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       assert.equal(
         (await read("SELECT 1 FROM tm.email_identity JOIN tm.password_credential USING(account)"))
           .length,
-        3,
+        6,
       );
+      assert.equal((await read("SELECT 1 FROM tm.email_challenge")).length, 0);
+      for (const name of [evidence.email, evidence.other]) {
+        const identity = (
+          await read("SELECT verified,offline_verified FROM tm.email_identity WHERE email=$1", [
+            name,
+          ])
+        )[0];
+        assert.equal(identity.verified, name === evidence.email);
+        assert.equal(identity.offline_verified, name === evidence.email);
+      }
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
       for (const row of await read(
         "SELECT (SELECT count(*) FROM tm.member)+(SELECT count(*) FROM tm.device)+(SELECT count(*) FROM tm.room) AS live",

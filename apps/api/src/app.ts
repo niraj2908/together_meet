@@ -6,6 +6,7 @@ import {
   meetingActions,
   meetingPath,
   securityActions,
+  verificationActions,
 } from "@together/contracts";
 import { host } from "./config.ts";
 import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
@@ -59,7 +60,7 @@ export function createApp(auth?: LocalAuth) {
       request.method === "POST" &&
       (controls.some((name) => request.routeOptions.url === controlPath + name) ||
         meetingActions.some((name) => request.routeOptions.url === meetingPath + name) ||
-        ["register", "login", "logout", ...securityActions].some(
+        ["register", "login", "logout", ...securityActions, ...verificationActions].some(
           (name) => request.routeOptions.url === `${prefix}/${name}`,
         ));
     if (

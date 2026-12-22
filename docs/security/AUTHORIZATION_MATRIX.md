@@ -4,6 +4,8 @@ Stage 2.0 design. Default deny. The [backend policy](../../apps/api/src/domain/m
 
 [Local moderation](../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md) restricts start, invitation management and end to the creating owner. Both hosts and accepted co-hosts can admit, reject, lock and remove ordinary attendees. Only verified hosts can invite a verified, connected registered attendee to co-host. Both require fresh credential proof through recent sign-in. Only the target can accept, and only the registered host can demote. Anonymous owners cannot delegate. Waiting guests and accounts see only their own request. Co-hosts have no transfer, invitation, end or media authority.
 
+[Offline verification](SESSION_SECURITY.md) grants no role. The isolated trial reuses the verified-account creation check only after fresh login. A session sponsoring restricted hosting loses its grant at confirmation. An independent anonymous session or guest remains a separate principal. Ordinary local accounts still use restricted creation.
+
 ## How to decide
 
 1. Resolve the principal from a live server session. Ignore client-supplied roles, subject IDs, counts and approval flags. Authorize the resource in its organization, meeting, room and applicable round, document or device scope. Verify current versions and deadlines. Deny unknown, malformed, removed, revoked, cross-room and stale requests. Recheck on delivery, reconnect and before commit. A hidden button enforces nothing.

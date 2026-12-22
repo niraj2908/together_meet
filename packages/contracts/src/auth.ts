@@ -165,6 +165,7 @@ const failures = [
   "missing_session",
   "password_unchanged",
   "invalid_email",
+  "invalid_proof",
   "password_size",
   "password_short",
   "password_common",
@@ -213,5 +214,79 @@ export function isAuthResult(x: unknown): x is AuthResult {
     canonicalEmail(x.email) === x.email &&
     "verified" in x &&
     typeof x.verified === "boolean"
+  );
+}
+
+export const verificationActions = ["email-status", "email-request", "email-confirm"] as const;
+export type VerificationAction = (typeof verificationActions)[number];
+export type VerificationInput =
+  | { action: "email-status" }
+  | { action: "email-request"; currentPassword: string }
+  | { action: "email-confirm"; currentPassword: string; newPassword: string; code: string };
+
+export function verificationInput(
+  action: VerificationAction,
+  body: unknown,
+): VerificationInput | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const n = Object.keys(body).length;
+  if (action === "email-status") return n === 0 ? { action } : null;
+  if (
+    !("currentPassword" in body) ||
+    !Object.hasOwn(body, "currentPassword") ||
+    typeof body.currentPassword !== "string" ||
+    !body.currentPassword ||
+    !fits(body.currentPassword)
+  )
+    return null;
+  const currentPassword = body.currentPassword;
+  if (action === "email-request") return n === 1 ? { action, currentPassword } : null;
+  if (
+    action !== "email-confirm" ||
+    n !== 3 ||
+    !("code" in body) ||
+    !("newPassword" in body) ||
+    !Object.hasOwn(body, "code") ||
+    !Object.hasOwn(body, "newPassword") ||
+    typeof body.code !== "string" ||
+    !/^[A-Za-z0-9_-]{32}$/.test(body.code) ||
+    typeof body.newPassword !== "string"
+  )
+    return null;
+  return { action, currentPassword, code: body.code, newPassword: body.newPassword };
+}
+
+const phases = [
+  "unavailable",
+  "ready",
+  "sending",
+  "pending",
+  "expired",
+  "failed",
+  "verified",
+] as const;
+export type VerificationState = {
+  state: "verification";
+  phase: (typeof phases)[number];
+  retryMs: number;
+  remainingMs: number;
+};
+export function isVerificationState(x: unknown): x is VerificationState {
+  return (
+    !!x &&
+    typeof x === "object" &&
+    !Array.isArray(x) &&
+    Object.keys(x).length === 4 &&
+    "state" in x &&
+    x.state === "verification" &&
+    "phase" in x &&
+    phases.some((p) => x.phase === p) &&
+    "retryMs" in x &&
+    timestamp(x.retryMs) &&
+    x.retryMs <= 900000 &&
+    "remainingMs" in x &&
+    timestamp(x.remainingMs) &&
+    x.remainingMs <= 900000 &&
+    (x.phase === "pending") === x.remainingMs > 0
   );
 }

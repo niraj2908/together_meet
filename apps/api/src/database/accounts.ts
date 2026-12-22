@@ -37,7 +37,7 @@ export async function register(db: Database, email: string, password: string) {
   });
 }
 
-async function verify(db: Database, email: string, password: string) {
+export async function verify(db: Database, email: string, password: string) {
   const credential = await db.transaction(async (c) => {
     const { rows } = await c.query("SELECT profile,salt,verifier FROM tm.password_for($1)", [
       email,

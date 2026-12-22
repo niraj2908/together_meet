@@ -364,3 +364,26 @@ body:has(.securityDialog[open]) {
     margin-top: var(--gap);
   }
 }
+
+.verifyDialog #code-help {
+  color: var(--hint);
+  line-height: 1.45;
+  font-size: var(--small);
+}
+.verifyDialog #resend {
+  margin: var(--gap-xs) auto 0;
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 760px) {
+  .verifyDialog {
+    padding: 1.125rem;
+  }
+  .verifyDialog form {
+    margin-top: 0.75rem;
+  }
+  .verifyDialog .help:empty {
+    min-height: 0.75rem;
+  }
+}

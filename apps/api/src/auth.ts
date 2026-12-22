@@ -10,6 +10,9 @@ import {
   isAuthResult,
   isCredentials,
   passwordProblem,
+  verificationActions,
+  verificationInput,
+  isVerificationState,
   securityActions,
   securityInput,
   type AuthResult,
@@ -18,6 +21,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { control } from "./database/control.ts";
+import { verification, type OfflineDelivery } from "./verification.ts";
 import { Updates, eventFor } from "./updates.ts";
 import { instant } from "./database/instant.ts";
 import { Database } from "./database/pool.ts";
@@ -74,7 +78,7 @@ export function budget(individual = 8, total = 40) {
   };
 }
 
-// Control mutations allow six flat strings. Other routes keep their two-field cap. Count lexical strings
+// Control mutations allow six flat strings. Email confirmation allows three. Other routes keep their two-field cap. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
 function parse(body: Buffer, maximum: number): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
@@ -91,7 +95,11 @@ function parse(body: Buffer, maximum: number): unknown {
   return data;
 }
 
-export type LocalAuth = { environment: Environment; port: number };
+export type LocalAuth = {
+  environment: Environment;
+  port: number;
+  offlineDelivery?: OfflineDelivery;
+};
 
 export function authRoutes(app: FastifyInstance, options: LocalAuth) {
   if (
@@ -101,6 +109,11 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     options.port > 65535
   )
     throw new Error("loopback_auth_only");
+  if (
+    options.offlineDelivery &&
+    (options.environment !== "test" || process.env.TM_DB_TEST !== "isolated")
+  )
+    throw new Error("isolated_delivery_only");
   const origin = `http://127.0.0.1:${options.port}`;
   const mode = "loopback";
   const cookies = names(mode);
@@ -140,7 +153,17 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       (_req, body, done) => {
         try {
           if (!Buffer.isBuffer(body)) throw new Error();
-          done(null, parse(body, _req.url.startsWith(controlPath) ? 6 : 2));
+          done(
+            null,
+            parse(
+              body,
+              _req.url.startsWith(controlPath)
+                ? 6
+                : _req.routeOptions.url === `${prefix}/email-confirm`
+                  ? 3
+                  : 2,
+            ),
+          );
         } catch {
           done(new Error("invalid_json"));
         }
@@ -350,6 +373,38 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const list = handle && (await listSessions(accounts(), handle));
       return list ? send(reply, 200, list) : send(reply, 401, { error: "expired" });
     });
+    const verificationBudget = budget(20, 120);
+    for (const action of verificationActions) {
+      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+        const value = readCookie(req, cookies.sid);
+        const handle = SessionHandle.parse(value);
+        if (!value || !handle) return send(reply, 401, { error: "expired" });
+        const input = verificationInput(action, req.body);
+        if (!input) return send(reply, 400, { error: "bad_request" });
+        if (!verificationBudget(value, performance.now()))
+          return send(reply, 429, { error: "limited" });
+        const result = await verification(
+          accounts(),
+          handle,
+          input,
+          options.offlineDelivery,
+          (email) => securityBudget(email, performance.now()),
+        );
+        if (isVerificationState(result)) return reply.send(result);
+        if (result === "confirmed" && action === "email-confirm")
+          return clearSession(req, reply, value);
+        if (result === "dispatch" || result === "confirmed")
+          throw new DatabaseError("invalid_email_transition");
+        if (result === "invalid_proof") return send(reply, 400, { error: "invalid_proof" });
+        const status =
+          result === "limited"
+            ? 429
+            : result === "expired" || result === "invalid_credentials"
+              ? 401
+              : 400;
+        return send(reply, status, { error: result });
+      });
+    }
     for (const action of securityActions) {
       routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
         const value = readCookie(req, cookies.sid);

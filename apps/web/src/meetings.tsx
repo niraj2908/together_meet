@@ -521,7 +521,13 @@ export default function Meetings({
             </summary>
             <div className="meetMenu">
               <bdi>{auth.email}</bdi>
-              <p>{auth.verified ? "Email verified" : "Email unverified"}</p>
+              <p>
+                {auth.verified
+                  ? auth.email.endsWith("@example.invalid")
+                    ? "Test address verified"
+                    : "Email verified"
+                  : "Email unverified"}
+              </p>
               <button type="button" onClick={security} disabled={pending}>
                 <Icon name="shield" />
                 Account security

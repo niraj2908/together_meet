@@ -34,6 +34,12 @@ Use only the [internal store](../../security/SESSION_SECURITY.md) for the curren
 
 **Still proposed.** The local [password flow](../../reports/STAGE_02_2B_AUTHENTICATION.md) uses native asynchronous Node Argon2id and the existing PostgreSQL session lifecycle. A separate issuer rechecks credentials under lock. This keeps the migration and revocation contract intact without a new framework dependency. Local HTTP exercises explicit routes and synchronizer tokens. The HTTPS, framework adapter and provider migration gates below remain open.
 
+## Stage 2.5A · 2026-12-23
+
+**Framework choice still proposed.** Keep the local password issuer, existing session fence and server-side hosting policy. A second identity store would need atomic invalidation across both stores. The [offline trial](../../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) exercises that boundary within one PostgreSQL transaction. Only tests inject delivery. Live delivery requires a separate review and migration.
+
+Follow [OWASP email verification and pre-hijacking guidance](https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html) and [reauthentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html). Require deliberate confirmation, invalidate the previous verifier and end all sessions. Local password sign-in before verification remains a restricted development exception. Require mailbox proof before enabling a public account. A future independent claim must also clear pending changes and competing authenticators without conflating a new registration with a previously established account changing its address.
+
 ## Selection gates and costs
 
 1. Require the [session tests](../../security/SESSION_SECURITY.md), no unapproved network traffic and no bearer values in stored session rows, logs or device listings. Better Auth documents a token field and token-based revocation. Prove supported digest storage or an equivalent reviewed isolation mechanism, opaque device handles and immediate revocation before adoption. Do not fork cryptography. Reject the integration on failure.

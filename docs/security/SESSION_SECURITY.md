@@ -1,6 +1,15 @@
 # Sessions, invitations and request boundaries
 
-The [local password flow](../reports/STAGE_02_2B_AUTHENTICATION.md) uses the Stage 2.2A session store. Verification, recovery, provider linking, production transport, targeted invitations and media remain design requirements. See the [authentication gates](../architecture/decisions/ADR-0007-authentication-strategy.md).
+The [local password flow](../reports/STAGE_02_2B_AUTHENTICATION.md) uses the Stage 2.2A session store. Production mailbox proof, recovery, provider linking, production transport, targeted invitations and media remain design requirements. See the [authentication gates](../architecture/decisions/ADR-0007-authentication-strategy.md).
+
+## Offline email verification
+
+[Stage 2.5A](../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) supports only synthetic confirmation. Use the active account cookie, exact origin, session-bound CSRF and no-store JSON for all three POST operations. No address or account selector, GET consumption, proof fetch, redirect or link. The status call does not renew idle authority.
+
+- Recheck the current password on each send and confirmation. Generate 24 random bytes using Node crypto, encode all 32 base64url characters and retain only SHA-256 over the purpose prefix `verify-email:v1:` and code. Treat the code as a secret everywhere, including exceptions, telemetry and browser storage. Never hash passwords this way.
+- Bind the one outstanding proof to the canonical address, account, epoch and exact session digest. A new send immediately replaces the old proof. Commit before delivery. Only acknowledge the matching live attempt. Abort delivery after five seconds. An ambiguous sending record becomes unusable after ten seconds. Failures require a fresh request.
+- Require at least 60 seconds between sends and at most three per 15-minute fixed account window. A fifth incorrect code retires the digest. Apply separate process limits of 20 verification operations per handle and 120 total per minute, plus the existing shared security budget for password attempts. Only authenticated callers learn their own state.
+- Require database time strictly before issue plus 15 minutes and a valid session. Recheck after acquiring locks and after room invalidation. Replace the password with a different policy-compliant one and end every session in the same transaction. Never sign in from proof alone. On ambiguous completion reauthenticate and inspect current state. A code cannot recover the account or authorize another purpose.
 
 ## Implemented account store
 

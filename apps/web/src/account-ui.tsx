@@ -2,6 +2,7 @@ import { useState, type Ref } from "react";
 import { passwordHint } from "./presentation.ts";
 import {
   isAuthResult,
+  type VerificationAction,
   type AuthFailure,
   type AuthResult,
   type SecurityAction,
@@ -10,6 +11,7 @@ export const errors: Record<AuthFailure, string> = {
   expired: "Your session ended. Please sign in again.",
   missing_session: "That session is no longer available.",
   password_unchanged: "Choose a password different from your current one.",
+  invalid_proof: "That code is invalid or expired. Check the latest code or request another.",
   invalid_email: "Enter a valid email address.",
   password_short: "Use at least 15 characters.",
   password_common: "Choose a less common passphrase.",
@@ -77,6 +79,16 @@ export async function call(
   csrf?: string,
   payload?: unknown,
 ): Promise<AuthResult> {
+  const result = await exchange(action, signal, csrf, payload);
+  if (!isAuthResult(result)) throw new Error();
+  return result;
+}
+export async function exchange(
+  action: Action | "sessions" | SecurityAction | VerificationAction,
+  signal: AbortSignal,
+  csrf?: string,
+  payload?: unknown,
+): Promise<unknown> {
   const response = await fetch(`/api/v1/auth/${action}`, {
     cache: "no-store",
     credentials: "same-origin",
@@ -93,7 +105,7 @@ export async function call(
       : {}),
   });
   const result: unknown = await response.json();
-  if (!isAuthResult(result) || response.ok === "error" in result) throw new Error();
+  if (!result || typeof result !== "object" || response.ok === "error" in result) throw new Error();
   return result;
 }
 export function routeUnavailable() {

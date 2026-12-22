@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5A · 2026-12-23
+
+[Offline email verification](docs/reports/STAGE_02_5A_EMAIL_VERIFICATION.md) extends the existing issuer with migration 0009 and a protected settings flow. One concurrent confirmation succeeds and invalidates earlier passwords, sessions and dependent devices. Tested 60 unit, 2 integration and 50 PostgreSQL cases plus isolated Chrome. Production delivery, recovery and public identity assurance remain open.
+
 ## Stage 2.4-R1 · 2026-12-22
 
 Refined [audio, worker and transfer estimates](docs/infrastructure/MEDIA_CAPACITY.md), [client modes](docs/architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md), [control load](docs/architecture/MEDIA_ARCHITECTURE.md) and [independent cutoff experiments](docs/architecture/decisions/ADR-0010-media-authority.md). The [validation plan](docs/engineering/MEDIA_VALIDATION.md) separates low-cost trials from release evidence and measures actual occupancy within the fixed lifetime. Estimates remain hypothetical. No implementation, spending or gate closure.
