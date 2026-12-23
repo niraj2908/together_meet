@@ -21,6 +21,7 @@ const labels = {
   "revoke-others": "Sign out other sessions",
   "revoke-all": "Sign out everywhere",
   "change-password": "Change password",
+  "delete-account": "Delete account",
 };
 type Choice = { action: SecurityAction; target?: BrowserSession };
 const date = new Intl.DateTimeFormat(undefined, {
@@ -192,7 +193,9 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
           result,
           command.action === "change-password"
             ? "Password changed. Sign in again with your new password."
-            : "Signed out everywhere.",
+            : command.action === "delete-account"
+              ? "Account deleted. You’re signed out everywhere."
+              : "Signed out everywhere.",
         );
       } else if (command && result.state === "updated") {
         close();
@@ -255,6 +258,8 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     if (!password) return fail("currentPassword", "Enter your current password.");
     if (passwordProblem(password) === "password_size")
       return fail("currentPassword", errors.password_size);
+    if (choice.action === "delete-account" && values.get("confirmation") !== "delete")
+      return fail("confirmation", "Confirm that you want to delete this account.");
     if (choice.action === "change-password") {
       const problem = replacementProblem(password, next, values.get("confirmation"));
       if (problem)
@@ -267,10 +272,12 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
     setError("");
     void request(choice, {
       currentPassword: password,
+      ...(choice.action === "delete-account" ? { confirmation: values.get("confirmation") } : {}),
       ...(choice.target ? { reference: choice.target.reference } : {}),
       ...(choice.action === "change-password" ? { newPassword: next } : {}),
     });
   }
+  const deleting = choice?.action === "delete-account";
   const changing = choice?.action === "change-password";
   return (
     <div className="account security" data-dark={dark}>
@@ -413,6 +420,19 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 </button>
               </div>
             </section>
+            <section className="passwordLine">
+              <div>
+                <h2>Delete account</h2>
+                <p>End all sessions and remove your sign-in details.</p>
+              </div>
+              <button
+                type="button"
+                className="textAction danger"
+                onClick={(event) => open(event.currentTarget, "delete-account")}
+              >
+                Delete account
+              </button>
+            </section>
           </>
         )}
         {verifying && data && (
@@ -436,7 +456,9 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               <h2 id="security-question">{labels[choice.action]}</h2>
             </div>
             <p id="security-effect">
-              {changing ? (
+              {deleting ? (
+                "This cannot be undone. Your meetings end and all devices sign out. Limited records may remain until meeting cleanup and backup expiry."
+              ) : changing ? (
                 "This signs you out everywhere. Sign in again with your new password."
               ) : choice.target ? (
                 <>
@@ -494,6 +516,23 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                     problem={field === "confirmation" ? error : ""}
                   />
                 </>
+              )}
+              {deleting && (
+                <div className="deletionCheck">
+                  <label>
+                    <input
+                      id="confirmation"
+                      name="confirmation"
+                      type="checkbox"
+                      value="delete"
+                      required
+                      aria-invalid={field === "confirmation"}
+                      aria-describedby={field === "confirmation" ? "delete-error" : undefined}
+                    />{" "}
+                    Permanently delete my account
+                  </label>
+                  {field === "confirmation" && <Feedback id="delete-error" message={error} />}
+                </div>
               )}
               {!field && <Feedback message={error} id="security-error" />}
               <div className="dialogActions">

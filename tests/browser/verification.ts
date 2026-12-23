@@ -13,6 +13,7 @@ assert.ok(
   process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
 );
 await status("test");
+const lifecycle = process.argv.includes("--lifecycle");
 const output = resolve(".cache/verification-review");
 checkSpace("browser", [output]);
 mkdirSync(output, { recursive: true, mode: 0o700 });
@@ -24,7 +25,8 @@ const password = randomBytes(24).toString("hex");
 const next = randomBytes(24).toString("hex");
 let code = "";
 const app = await diagnostics({
-  async deliver(address, value) {
+  async deliver(address, value, _, purpose) {
+    if ((purpose === "verify-email" ? 32 : 64) !== value.length) throw new Error();
     if (address !== email) throw new Error();
     code = value;
   },
@@ -138,6 +140,7 @@ try {
     );
   }
   async function shot(name: string) {
+    if (lifecycle) return;
     await view(
       "document.querySelectorAll('bdi').forEach(el=>el.textContent='••••••@example.invalid')",
     );
@@ -252,12 +255,88 @@ try {
       "verified identity",
     );
     await shot("verified");
+    if (lifecycle) {
+      await click(".backLink");
+      await click("summary[aria-label='Account menu']");
+      await click(".signOut");
+      await element("#email");
+      await size(320, 650);
+      await click(".formArea .temporary");
+      await until(
+        "document.querySelector('.formArea .primary')?.innerText==='Request code'",
+        "request form",
+      );
+      await enter("#email", email);
+      await click(".primary");
+      await element("#code");
+      await until("document.body.innerText.includes('If eligible')", "generic receipt");
+      await size(390, 844);
+      for (let i = 0; !code && i < 50; i++) await wait(50);
+      assert.ok(code.length === 64);
+      const replacement = randomUUID();
+      await enter("#code", randomBytes(48).toString("base64url"));
+      await enter("#newPassword", replacement);
+      await enter("#confirmation", replacement);
+      await click(".primary");
+      await until(
+        "document.querySelector('#code')?.getAttribute('aria-invalid')==='true'",
+        "reject wrong proof",
+      );
+      await enter("#code", code);
+      code = "";
+      await click(".primary");
+      await until(
+        "document.querySelector('.notice')?.innerText.includes('Password reset')",
+        "explicit fresh login",
+      );
+      await sign(next);
+      await element(".authError");
+      await sign(replacement);
+      await settings();
+      await size(768, 1024);
+      await click(".passwordLine .danger");
+      await enter("#currentPassword", replacement);
+      await click("dialog .primary");
+      await until("document.activeElement.id==='confirmation'", "deletion confirmation");
+      await size(320, 650);
+      for (const type of ["keyDown", "keyUp"])
+        await cmd("Input.dispatchKeyEvent", {
+          type,
+          key: " ",
+          code: "Space",
+          windowsVirtualKeyCode: 32,
+        });
+      await until("document.querySelector('#confirmation')?.checked", "keyboard confirmation");
+      await click("dialog .primary");
+      await until(
+        "document.querySelector('.notice')?.innerText.includes('Account deleted')",
+        "deletion result",
+      );
+      await sign(replacement);
+      await element(".authError");
+      await click(".scheme");
+      await size(1280, 720);
+      await click(".formArea .temporary");
+      await until(
+        "document.querySelector('.formArea .primary')?.innerText==='Request code'",
+        "request form",
+      );
+      await enter("#email", email);
+      await click(".primary");
+      await element("#code");
+      await size(1440, 900);
+      assert.ok(!code);
+    }
     assert.ok(
       await view(
         "!localStorage.length && !sessionStorage.length && !document.cookie && performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin&&!new URL(r.name).search)",
       ),
     );
-    console.log("Chrome verification passed, 5 viewports × 2 themes, 5 masked images");
+    console.log(
+      lifecycle
+        ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
+        : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
+    );
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)
       writer.write(`${JSON.stringify({ id: ++serial, method: "Browser.close" })}\0`);

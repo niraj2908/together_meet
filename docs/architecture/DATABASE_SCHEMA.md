@@ -8,6 +8,8 @@ erDiagram
     ACCOUNT ||--o{ ACCOUNT_SESSION : authenticates
     ACCOUNT ||--o| EMAIL_IDENTITY : identifies
     EMAIL_IDENTITY ||--o| EMAIL_CHALLENGE : challenges
+    EMAIL_IDENTITY ||--o{ RECOVERY_CHALLENGE : "live and staged"
+    ACCOUNT o|--o| ACCOUNT_FENCE : "survives deletion"
     EMAIL_IDENTITY ||--o| PASSWORD_CREDENTIAL : protects
     ACCOUNT_SESSION o|--o{ DEVICE : authorizes
     ROOM ||--|{ MEMBER : contains
@@ -50,6 +52,8 @@ erDiagram
 | `tm.account_session` | [Migration 0004](../../apps/api/migrations/0004_sessions.sql) adds one UUID per device session, owning account FK, epoch, unique digest and three millisecond timestamps. An account index supports global invalidation. Each registered room device references a session, unique within that room. The binding checks ownership and caps the device lease at the earlier session deadline. Renewal never prolongs room grants. [0006](../../apps/api/migrations/0006_account_security.sql) adds a unique random management reference separate from the internal ID and an expiry index over rows with live digests |
 | `tm.email_identity` | [Migration 0005](../../apps/api/migrations/0005_password_accounts.sql) reserves a unique canonical email before inserting the account in the same transaction. A deferred account FK prevents orphans. One address per account with creation time and a false verification default |
 | `tm.email_challenge` | [0009](../../apps/api/migrations/0009_email_verification.sql) adds one ephemeral row per account, a unique non-null digest when live and an ordered deadline index for cleanup. The canonical address and account generation bind the challenge. The session digest fences rotation. Password changes, address replacement and account deletion clear proof. Address changes clear both assurance flags |
+| `tm.recovery_challenge` | [0010](../../apps/api/migrations/0010_account_lifecycle.sql) permits one staged and one delivered attempt per identity. Unique selector and proof digests, fixed reset purpose, bounded counters and an expiry index. Account and address changes invalidate pending delivery |
+| `tm.account_fence` | UUID key independent of the account FK tree. Minimum safe epoch or a null epoch for deletion. Indexed retirement and pending reference retries support [offline reconciliation](../engineering/DATABASE_DEVELOPMENT.md). Partial indexes locate unverified signups by creation and remaining room memberships by account |
 | `tm.password_credential` | One restricted verifier per email identity, keyed by account. Profile, salt and verifier length checks, change timestamp. Deleting the account cascades to the address and credential. No plaintext or meeting references |
 | `tm.room` | Primary key is the serialization point. Generated deadline equals immutable start plus 2,400,000 integer UTC milliseconds. Trigger freezes owner and start, rejects a decreasing observation or a new state after termination. Lock is independent. A deferred composite key requires the matching host and role by commit |
 | `tm.member` | One row per room and person combines the current membership, participant and one optional seat. Unique room and non-null account prevents duplicate registered subjects. Guests and anonymous hosts lack accounts. A partial unique index permits only one host of either kind per room. A role-bearing key supports the owner FK. Room-leading keys serve the small occupancy scan. Waiting rows require separate queue limits before public use |

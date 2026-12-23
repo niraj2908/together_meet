@@ -52,12 +52,14 @@ export const securityActions = [
   "revoke-others",
   "revoke-all",
   "change-password",
+  "delete-account",
 ] as const;
 export type SecurityAction = (typeof securityActions)[number];
 export type SecurityInput = { currentPassword: string } & (
   | { action: "revoke"; reference: string }
   | { action: "revoke-others" | "revoke-all" }
   | { action: "change-password"; newPassword: string }
+  | { action: "delete-account"; confirmation: "delete" }
 );
 const reference = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export function securityInput(action: SecurityAction, body: unknown): SecurityInput | null {
@@ -91,6 +93,14 @@ export function securityInput(action: SecurityAction, body: unknown): SecurityIn
     typeof body.newPassword === "string"
   )
     return { action, currentPassword, newPassword: body.newPassword };
+  if (
+    action === "delete-account" &&
+    n === 2 &&
+    Object.hasOwn(body, "confirmation") &&
+    "confirmation" in body &&
+    body.confirmation === "delete"
+  )
+    return { action, currentPassword, confirmation: "delete" };
   if ((action === "revoke-others" || action === "revoke-all") && n === 1)
     return { action, currentPassword };
   return null;
@@ -150,7 +160,8 @@ export function isSessionList(x: unknown): x is SessionList {
       !timestamp(s.expires) ||
       s.created > s.activity ||
       s.activity >= s.expires ||
-      s.expires !== Math.min(s.created + 43200000, s.activity + 1800000)
+      s.expires > Math.min(s.created + 43200000, s.activity + 1800000) ||
+      (x.verified && s.expires !== Math.min(s.created + 43200000, s.activity + 1800000))
     )
       return false;
     seen.add(s.reference);

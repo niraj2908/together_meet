@@ -24,6 +24,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5A](../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) measures 74,845 B entry JavaScript (+184 B) and 87,270 B initial static gzip (+246 B). Shared response handling and compact dialog styling load initially. The verification flow stays in the 4,906 B lazy security chunk. No delivery polling, new runtime dependency or extra pool.
 
+[Stage 2.5B](../reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds a lazy 2,004 B gzip recovery panel. Entry JavaScript is 74,969 B (+124), initial static gzip is 87,436 B (+166), and account security is 5,208 B (+302). The cold local visit used nine requests and 289,766 B including headers. Keep recovery code out of the initial path and hashing within the existing concurrency limit.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

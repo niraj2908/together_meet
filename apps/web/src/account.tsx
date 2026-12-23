@@ -21,6 +21,7 @@ function takeInvitation() {
 }
 // Strip fragments before React renders, session bootstrap or development reloads.
 let initialInvitation = takeInvitation();
+const Recovery = lazy(() => import("./recovery.tsx").catch(routeUnavailable));
 const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
 
 export function Account() {
@@ -30,6 +31,7 @@ export function Account() {
     location.pathname === "/guest" || location.pathname === "/host",
   );
   const [inRoom, setInRoom] = useState(false);
+  const [recover, setRecover] = useState(false);
   const [signup, setSignup] = useState(location.pathname === "/signup");
   const [settings, setSettings] = useState(location.pathname === "/security");
   const [session, setSession] = useState<AuthState | null>(null);
@@ -138,6 +140,7 @@ export function Account() {
       current.current?.abort();
       current.current = null;
       setSession(null);
+      setRecover(false);
       setSignup(location.pathname === "/signup");
       setSettings(location.pathname === "/security");
       refresh();
@@ -163,8 +166,8 @@ export function Account() {
     };
   }, []);
   useEffect(() => {
-    document.title = `${settings ? "Account security" : title} · Together Meet`;
-  }, [title, settings]);
+    document.title = `${settings ? "Account security" : recover ? "Password recovery" : title} · Together Meet`;
+  }, [title, settings, recover]);
   useEffect(() => {
     if (session?.state !== "signed_in" || settings || inRoom) return;
     const check = () => {
@@ -280,6 +283,16 @@ export function Account() {
                 </button>
               </>
             )
+          ) : recover ? (
+            <Recovery
+              csrf={session.csrf}
+              back={(message = "", refresh = false) => {
+                setRecover(false);
+                setNotice(message);
+                if (refresh) void run("session");
+                focusTitle();
+              }}
+            />
           ) : (
             <>
               <h1 ref={heading} tabIndex={-1} key={title}>
@@ -354,6 +367,21 @@ export function Account() {
                   )}
                 </button>
               </form>
+              {!signup && (
+                <button
+                  type="button"
+                  className="textAction temporary"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setNotice("");
+                    setFeedback("");
+                    setField("");
+                    setRecover(true);
+                  }}
+                >
+                  Forgot password?
+                </button>
+              )}
               <p className="alternate">
                 {signup ? "Already have an account?" : "New to Together Meet?"}{" "}
                 <a

@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5B](docs/reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds **Forgot password** and **Account security → Delete account**. Recovery works only for verified synthetic accounts in isolated tests. Local development sends no email. Unverified signups expire after 24 hours. Deletion requires the current password and ends all sessions. Review the [migration and retention instructions](docs/engineering/DATABASE_DEVELOPMENT.md) before updating an existing database.
+
 [Stage 2.5A](docs/reports/STAGE_02_5A_EMAIL_VERIFICATION.md) adds **Account security → Verify email**. Normal local use explains why delivery is unavailable. Only the [isolated test harness](docs/engineering/TESTING_STRATEGY.md) exercises offline codes, mandatory password replacement and sign-out everywhere. It sends no mail and proves no real mailbox ownership.
 
 Together Meet runs local accounts, instant lobbies, invitation links and moderated guest or account admission alongside diagnostics and a health API. An optional local preview checks devices. Meeting media transmission, encryption and AI remain planned. There is no public service or measured capacity. The initial target is 100 simultaneous real participants including the host for 40 minutes. Adaptive video may reach 1080p on capable connections. Audio comes first.

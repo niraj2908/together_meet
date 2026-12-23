@@ -387,3 +387,17 @@ body:has(.securityDialog[open]) {
     min-height: 0.75rem;
   }
 }
+
+.deletionCheck label {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-height: var(--control);
+  cursor: pointer;
+}
+.deletionCheck input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+  accent-color: var(--danger);
+}

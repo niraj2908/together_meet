@@ -2,6 +2,7 @@ import { useState, type Ref } from "react";
 import { passwordHint } from "./presentation.ts";
 import {
   isAuthResult,
+  type RecoveryAction,
   type VerificationAction,
   type AuthFailure,
   type AuthResult,
@@ -84,7 +85,7 @@ export async function call(
   return result;
 }
 export async function exchange(
-  action: Action | "sessions" | SecurityAction | VerificationAction,
+  action: Action | "sessions" | SecurityAction | VerificationAction | RecoveryAction,
   signal: AbortSignal,
   csrf?: string,
   payload?: unknown,

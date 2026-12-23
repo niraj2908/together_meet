@@ -63,7 +63,12 @@ export async function verify(db: Database, email: string, password: string) {
 export async function login(db: Database, email: string, password: string) {
   const candidate = await verify(db, email, password);
   if (!candidate) return null;
-  return db.transaction((c) => issuePasswordSession(c, email, candidate));
+  try {
+    return await db.transaction((c) => issuePasswordSession(c, email, candidate));
+  } catch (error) {
+    if (error instanceof DatabaseError && error.message === "database_TM001") return null;
+    throw error;
+  }
 }
 
 export function listSessions(db: Database, handle: SessionHandle) {
@@ -100,6 +105,15 @@ export async function secureAccount(
   }
   try {
     return await db.transaction(async (c) => {
+      if (input.action === "delete-account") {
+        const { rows } = await c.query("SELECT tm.delete_account($1,$2) AS removed", [
+          SessionHandle.parameter(handle),
+          expected,
+        ]);
+        if (typeof rows[0]?.removed !== "boolean")
+          throw new DatabaseError("invalid_deletion_result");
+        return rows[0].removed ? ("updated" as const) : ("expired" as const);
+      }
       const { rows } = await c.query("SELECT tm.secure_action($1,$2,$3,$4,$5,$6) AS outcome", [
         SessionHandle.parameter(handle),
         input.action,

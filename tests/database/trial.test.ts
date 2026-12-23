@@ -25,6 +25,7 @@ import { authenticationTests, offlineAuth } from "./auth.ts";
 import { control } from "../../apps/api/src/database/control.ts";
 import { controlTests } from "./control.ts";
 import { instantTests } from "./instant.ts";
+import { lifecycleTests, restoreCases } from "./lifecycle.ts";
 import { verificationTests } from "./verification.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
@@ -65,7 +66,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0010_bad.sql",
+        name: "0011_bad.sql",
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -606,9 +607,10 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         (await meetingCommand(runtime, { ...context(q, q.b), action: "revoke" })).code,
         "denied",
       );
+      const stale = await restoreCases(admin);
       const keep = (await read("SELECT id FROM tm.account ORDER BY id"))
         .map((r) => r.id)
-        .filter((id) => id !== q.account);
+        .filter((id) => id !== q.account && id !== stale.removed);
       assert.ok(keep.length > 0);
       assert.equal(
         (await read("SELECT 1 FROM tm.email_challenge WHERE address=$1", [evidence.other])).length,
@@ -627,6 +629,16 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         "-d",
         "together_meet_test",
       ]);
+      await stale.mutate();
+      const fences = postgresTool("test", "pg_dump", [
+        "-w",
+        "-Fc",
+        "-a",
+        "-t",
+        "tm.account_fence",
+        "-d",
+        "together_meet_test",
+      ]);
       // This deletion marker is held outside the backup. No runtime readers
       // are allowed during the clean rebuild and replay.
       const deleted = q.account;
@@ -639,9 +651,21 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         "test",
         "pg_restore",
         ["-w", "--single-transaction", "-a", "-d", "together_meet_test"],
+        fences,
+      );
+      postgresTool(
+        "test",
+        "pg_restore",
+        ["-w", "--single-transaction", "-a", "-d", "together_meet_test"],
         archive,
       );
       await read("DELETE FROM tm.account WHERE id=$1", [deleted]);
+      await stale.check();
+      const reconcile = async () =>
+        (await sql(migration, "SELECT tm.reconcile_restored_identity() AS n"))[0].n;
+      assert.equal(await reconcile(), 2);
+      assert.equal(await reconcile(), 0);
+      await stale.check();
       assert.deepEqual(
         (await read("SELECT id FROM tm.account ORDER BY id")).map((r) => r.id),
         keep,
@@ -684,4 +708,5 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       await Promise.all([admin.close(), runtime.close(), migration.close()]);
     }
   });
+  await lifecycleTests(t);
 });

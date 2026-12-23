@@ -12,12 +12,22 @@ import { emailProof } from "./database/verification.ts";
 
 // Only an isolated test harness supplies this port. No environment switch or HTTP inbox.
 export type OfflineDelivery = {
-  deliver(address: string, code: string, signal: AbortSignal): Promise<void>;
+  deliver(
+    address: string,
+    code: string,
+    signal: AbortSignal,
+    purpose: "verify-email" | "password-reset",
+  ): Promise<void>;
 };
 const hash = (code: string) =>
   createHash("sha256").update("verify-email:v1:").update(code).digest();
 
-async function deliver(adapter: OfflineDelivery, address: string, code: string) {
+export async function deliver(
+  adapter: OfflineDelivery,
+  address: string,
+  code: string,
+  purpose: "verify-email" | "password-reset",
+) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -27,7 +37,7 @@ async function deliver(adapter: OfflineDelivery, address: string, code: string) 
         reject(new Error());
       }, 5000);
     });
-    await Promise.race([timeout, adapter.deliver(address, code, controller.signal)]);
+    await Promise.race([timeout, adapter.deliver(address, code, controller.signal, purpose)]);
     return "sent" as const;
   } catch {
     return "failed" as const;
@@ -80,7 +90,7 @@ export async function verification(
   const result = await emailProof(db, handle, email, { op: "request", digest, expected });
   if (result !== "dispatch") return result;
   // No database client is held during delivery. A failed or unknown handoff cannot confirm.
-  const op = await deliver(adapter, email, code);
+  const op = await deliver(adapter, email, code, "verify-email");
   const outcome = await emailProof(db, handle, email, { op, digest });
   if (outcome === "dispatch") throw new DatabaseError("invalid_delivery_response");
   return outcome;

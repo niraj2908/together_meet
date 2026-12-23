@@ -10,6 +10,9 @@ import {
   isAuthResult,
   isCredentials,
   passwordProblem,
+  recoveryActions,
+  recoveryInput,
+  isRecoveryState,
   verificationActions,
   verificationInput,
   isVerificationState,
@@ -21,6 +24,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { control } from "./database/control.ts";
+import { RecoveryDispatch, resetPassword } from "./recovery.ts";
 import { verification, type OfflineDelivery } from "./verification.ts";
 import { Updates, eventFor } from "./updates.ts";
 import { instant } from "./database/instant.ts";
@@ -78,7 +82,7 @@ export function budget(individual = 8, total = 40) {
   };
 }
 
-// Control mutations allow six flat strings. Email confirmation allows three. Other routes keep their two-field cap. Count lexical strings
+// Control mutations allow six flat strings. Email confirmation and password reset allow three. Other routes keep their two-field cap. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
 function parse(body: Buffer, maximum: number): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
@@ -119,6 +123,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
   const cookies = names(mode);
   const allowed = budget();
   const securityBudget = budget();
+  const recovery = new RecoveryDispatch();
   let issuer: Database | undefined;
   let runtime: Database | undefined;
   const accounts = () => (issuer ??= new Database(options.environment, "issuer"));
@@ -142,6 +147,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
   app.addHook("preClose", async () => updates.stop());
   app.addHook("onClose", async () => {
     proofs.clear();
+    await recovery.stop();
     await Promise.all([issuer?.close(), runtime?.close()]);
   });
 
@@ -159,7 +165,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
               body,
               _req.url.startsWith(controlPath)
                 ? 6
-                : _req.routeOptions.url === `${prefix}/email-confirm`
+                : _req.routeOptions.url === `${prefix}/email-confirm` ||
+                    _req.routeOptions.url === `${prefix}/reset-password`
                   ? 3
                   : 2,
             ),
@@ -216,7 +223,9 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const sid = readCookie(req, cookies.sid);
       const authenticated = req.url.startsWith(meetingPath)
         ? sid !== undefined
-        : req.url !== `${prefix}/register` && req.url !== `${prefix}/login`;
+        : !["register", "login", ...recoveryActions].some(
+            (action) => req.url === `${prefix}/${action}`,
+          );
       const binding = authenticated ? sid : readCookie(req, cookies.pre);
       const header = h["x-csrf-token"];
       const expected = binding
@@ -373,6 +382,39 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const list = handle && (await listSessions(accounts(), handle));
       return list ? send(reply, 200, list) : send(reply, 401, { error: "expired" });
     });
+    const resetBudget = budget(10, 60);
+    const sendBudget = budget(5, 30);
+    for (const action of recoveryActions) {
+      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+        const browser = readCookie(req, cookies.pre);
+        if (!browser || !SessionHandle.parse(browser))
+          return send(reply, 403, { error: "forbidden" });
+        const input = recoveryInput(action, req.body);
+        if (!input) return send(reply, 400, { error: "bad_request" });
+        const allowed = input.action === "forgot-password" ? sendBudget : resetBudget;
+        if (!allowed(browser, performance.now())) return send(reply, 429, { error: "limited" });
+        const adapter = options.offlineDelivery;
+        if (adapter && input.action === "reset-password") {
+          const result = await resetPassword(
+            accounts(),
+            input.email,
+            input.code,
+            input.newPassword,
+          );
+          return result === "updated"
+            ? send(reply, 200, { state: "updated" })
+            : send(reply, 400, { error: result });
+        }
+        const requested = adapter && input.action === "forgot-password";
+        if (adapter && input.action === "forgot-password")
+          recovery.submit(accounts(), input.email, adapter);
+        const result = {
+          state: !adapter ? "recovery_disabled" : requested ? "requested" : "offline_test",
+        };
+        if (!isRecoveryState(result)) throw new DatabaseError("invalid_recovery_state");
+        return reply.code(requested ? 202 : 200).send(result);
+      });
+    }
     const verificationBudget = budget(20, 120);
     for (const action of verificationActions) {
       routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
@@ -416,7 +458,9 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
           securityBudget(email, performance.now()),
         );
         if (result === "updated") {
-          return action === "change-password" || action === "revoke-all"
+          return action === "change-password" ||
+            action === "delete-account" ||
+            action === "revoke-all"
             ? clearSession(req, reply, value)
             : send(reply, 200, { state: "updated" });
         }

@@ -38,6 +38,8 @@ Every feature still ships with usable responsive controls, keyboard access, clea
 
 [Stage 2.5A](../reports/STAGE_02_5A_EMAIL_VERIFICATION.md) proves the synthetic challenge lifecycle only. The I1 gate still requires real delivery and independent ownership proof, safe reclaim of a pre-registered address, stale backup suppression and operational expiry. Keep restricted hosting and all existing gates below.
 
+[Stage 2.5B](../reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) exercises signed-out reset, reauthenticated deletion, expiry and stale credential suppression in isolation. I1 remains open. Demonstrate independent current deletion records across disaster recovery, purge scheduling and alerts, private delivery with change notifications, shared abuse controls and a safe path for an identity whose old verifier was discarded. Keep visual refinements in the product-wide UI/UX milestone.
+
 These work packages prioritize existing requirements. None authorizes infrastructure or the next implementation.
 
 | Priority | Scope | Exit evidence required |

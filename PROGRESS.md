@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5B · 2026-12-23
+
+[Password recovery and account lifecycle](docs/reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds isolated reset, authenticated deletion, 24-hour signup expiry and restore reconciliation in migration 0010. Verified 62 unit, 2 integration and 57 PostgreSQL tests plus Chrome smoke tests. Development data was left untouched. Real delivery, distributed abuse limits, scheduled purge and independent backup protection remain open.
+
 ## Stage 2.5A · 2026-12-23
 
 [Offline email verification](docs/reports/STAGE_02_5A_EMAIL_VERIFICATION.md) extends the existing issuer with migration 0009 and a protected settings flow. One concurrent confirmation succeeds and invalidates earlier passwords, sessions and dependent devices. Tested 60 unit, 2 integration and 50 PostgreSQL cases plus isolated Chrome. Production delivery, recovery and public identity assurance remain open.

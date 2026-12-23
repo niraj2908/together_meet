@@ -40,6 +40,12 @@ Use only the [internal store](../../security/SESSION_SECURITY.md) for the curren
 
 Follow [OWASP email verification and pre-hijacking guidance](https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html) and [reauthentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html). Require deliberate confirmation, invalidate the previous verifier and end all sessions. Local password sign-in before verification remains a restricted development exception. Require mailbox proof before enabling a public account. A future independent claim must also clear pending changes and competing authenticators without conflating a new registration with a previously established account changing its address.
 
+## Stage 2.5B · 2026-12-23
+
+Keep the framework decision proposed. Reuse the issuer and account lock for [recovery and deletion](../../reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md). The verification flow requires the current password and proves a different purpose. A signed-out reset instead requires an independently delivered proof for an already verified identity. Only isolated tests can satisfy that condition today.
+
+Follow the [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) for uniform receipts, bounded single-use secrets and fresh sign-in after reset. Moving lookup and delivery off the request path limits timing differences. A bounded in-process dispatcher can lose requests on failure. Reliable private delivery, change notifications and production abuse controls need separate evidence.
+
 ## Selection gates and costs
 
 1. Require the [session tests](../../security/SESSION_SECURITY.md), no unapproved network traffic and no bearer values in stored session rows, logs or device listings. Better Auth documents a token field and token-based revocation. Prove supported digest storage or an equivalent reviewed isolation mechanism, opaque device handles and immediate revocation before adoption. Do not fork cryptography. Reject the integration on failure.
