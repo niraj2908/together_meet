@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5C-1 · 2026-12-23
+
+[External authentication foundation](docs/reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) adds synthetic Google and GitHub sign-in for existing explicit bindings, Google linking with fresh proof, password-confirmed unlink, and migration 0011. Verified 66 unit, 2 integration and 63 PostgreSQL tests plus isolated Chrome. Developer data untouched. Real providers, GitHub linking and production assurance remain gated. Passkeys are outside this stage.
+
 ## Stage 2.5B · 2026-12-23
 
 [Password recovery and account lifecycle](docs/reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds isolated reset, authenticated deletion, 24-hour signup expiry and restore reconciliation in migration 0010. Verified 62 unit, 2 integration and 57 PostgreSQL tests plus Chrome smoke tests. Development data was left untouched. Real delivery, distributed abuse limits, scheduled purge and independent backup protection remain open.

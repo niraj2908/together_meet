@@ -2,6 +2,7 @@ import { lazy, useEffect, useEffectEvent, useRef, useState, type FormEvent } fro
 import { canonicalEmail, parseLocator, passwordProblem, type AuthState } from "@together/contracts";
 import {
   BrandBar,
+  ExternalOptions,
   call,
   errors,
   Feedback,
@@ -21,10 +22,15 @@ function takeInvitation() {
 }
 // Strip fragments before React renders, session bootstrap or development reloads.
 let initialInvitation = takeInvitation();
+let returned = /^#provider-(linked|cancelled|error)$/.test(location.hash)
+  ? location.hash.slice(10)
+  : "";
+if (returned) history.replaceState(null, "", location.pathname);
 const Recovery = lazy(() => import("./recovery.tsx").catch(routeUnavailable));
 const Security = lazy(() => import("./security.tsx").catch(routeUnavailable));
 
 export function Account() {
+  const [providerResult, setProviderResult] = useState(returned);
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   const [invitation, setInvitation] = useState<string | null>(initialInvitation);
   const [temporary, setTemporary] = useState(
@@ -134,6 +140,7 @@ export function Account() {
   });
   useEffect(() => {
     initialInvitation = null;
+    returned = "";
     const back = () => {
       setInvitation(takeInvitation());
       setTemporary(location.pathname === "/guest" || location.pathname === "/host");
@@ -197,9 +204,11 @@ export function Account() {
     settings && session?.state === "signed_in" ? (
       <Security
         auth={session}
+        providerResult={providerResult}
         dark={dark}
         toggle={() => setDark(!dark)}
         leave={(guest, message) => {
+          setProviderResult("");
           history.replaceState(null, "", "/");
           setSettings(false);
           setSignup(false);
@@ -381,6 +390,9 @@ export function Account() {
                 >
                   Forgot password?
                 </button>
+              )}
+              {!signup && session?.state === "guest" && invitation === null && (
+                <ExternalOptions auth={session} returned={providerResult} />
               )}
               <p className="alternate">
                 {signup ? "Already have an account?" : "New to Together Meet?"}{" "}

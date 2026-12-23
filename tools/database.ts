@@ -31,9 +31,10 @@ async function main() {
     const db = new Database(env, "migration");
     try {
       const records = await db.transaction(
-        async (c) => (await c.query("SELECT tm.clean_recovery() AS n")).rows[0]?.n,
+        async (c) =>
+          (await c.query("SELECT tm.clean_recovery()+tm.clean_external() AS n")).rows[0]?.n,
       );
-      if (!Number.isInteger(records) || records < 0 || records > 32)
+      if (!Number.isInteger(records) || records < 0 || records > 48)
         throw new DatabaseError("invalid_cleanup");
       let units = 0;
       while (units < 16) {
@@ -46,7 +47,7 @@ async function main() {
       }
       console.log(
         env,
-        "expired recovery and fence records retired",
+        "expired recovery, external and fence records retired",
         records,
         "account work units",
         units,
@@ -128,8 +129,12 @@ async function main() {
               AND has_function_privilege('tm.email_proof(text,bytea,text,bytea,bytea,bytea,bytea)','EXECUTE')
               AND has_function_privilege('tm.clean_email_challenges()','EXECUTE')
               AND has_function_privilege('tm.clean_one_session()','EXECUTE')
-              AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-                AND has_function_privilege(oid,'EXECUTE'))=11 END`);
+            AND has_function_privilege('tm.external_begin(text,bytea,bytea,bytea,bytea)','EXECUTE')
+            AND has_function_privilege('tm.external_claim(text,bytea,bytea,bytea)','EXECUTE')
+            AND has_function_privilege('tm.external_finish(bytea,bytea,text,bytea,bigint)','EXECUTE')
+            AND has_function_privilege('tm.external_links(bytea,text,bytea)','EXECUTE')
+            AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
+                AND has_function_privilege(oid,'EXECUTE'))=15 END`);
             if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
           });
         } finally {

@@ -9,6 +9,9 @@ import {
   meetingInput,
   isAuthResult,
   isCredentials,
+  providers,
+  externalActions,
+  externalInput,
   passwordProblem,
   recoveryActions,
   recoveryInput,
@@ -21,7 +24,17 @@ import {
   type AuthResult,
 } from "@together/contracts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { listSessions, login, profile, register, secureAccount } from "./database/accounts.ts";
+import {
+  listSessions,
+  login,
+  profile,
+  register,
+  secureAccount,
+  verify,
+} from "./database/accounts.ts";
+import { links } from "./database/external.ts";
+import { authorize, callback, callbackPath } from "./external.ts";
+import type { Adapters } from "./providers.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { control } from "./database/control.ts";
 import { RecoveryDispatch, resetPassword } from "./recovery.ts";
@@ -38,11 +51,17 @@ const key = (value: string) => createHash("sha256").update(value).digest("hex");
 type Mode = "loopback" | "https";
 function names(mode: Mode) {
   const base = mode === "https" ? "__Host-tm-" : "tm-local-";
-  return { guest: `${base}guest`, host: `${base}host`, sid: `${base}account`, pre: `${base}pre` };
+  return {
+    guest: `${base}guest`,
+    host: `${base}host`,
+    sid: `${base}account`,
+    pre: `${base}pre`,
+    flow: `${base}flow`,
+  };
 }
 export function cookie(
   mode: Mode,
-  purpose: "guest" | "sid" | "pre" | "host",
+  purpose: "guest" | "sid" | "pre" | "host" | "flow",
   value: string,
   seconds: number,
 ) {
@@ -103,6 +122,7 @@ export type LocalAuth = {
   environment: Environment;
   port: number;
   offlineDelivery?: OfflineDelivery;
+  testProviders?: Adapters;
 };
 
 export function authRoutes(app: FastifyInstance, options: LocalAuth) {
@@ -118,6 +138,13 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     (options.environment !== "test" || process.env.TM_DB_TEST !== "isolated")
   )
     throw new Error("isolated_delivery_only");
+  if (
+    options.testProviders &&
+    (options.environment !== "test" || process.env.TM_DB_TEST !== "isolated")
+  )
+    throw new Error("isolated_providers_only");
+  const adapters = options.testProviders ?? {};
+  const enabled = providers.filter((p) => !!adapters[p]);
   const origin = `http://127.0.0.1:${options.port}`;
   const mode = "loopback";
   const cookies = names(mode);
@@ -151,6 +178,70 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     await Promise.all([issuer?.close(), runtime?.close()]);
   });
 
+  // Only these fixed top-level GET callbacks accept cross-site navigation and a query.
+  const callbackBudget = budget(10, 60);
+  for (const provider of providers)
+    app.get(callbackPath(provider), async (req, reply) => {
+      const failed = () =>
+        reply
+          .code(303)
+          .header("location", `${readCookie(req, cookies.sid) ? "/security" : "/"}#provider-error`)
+          .send();
+      const adapter = adapters[provider];
+      const h = req.headers;
+      const fields = req.raw.rawHeaders.filter((_, i) => i % 2 === 0).map((x) => x.toLowerCase());
+      const sid = readCookie(req, cookies.sid);
+      const actor = SessionHandle.parse(sid);
+      const browser = sid ?? readCookie(req, cookies.pre);
+      const flow = readCookie(req, cookies.flow);
+      if (
+        !adapter ||
+        !flow ||
+        !browser ||
+        !SessionHandle.parse(browser) ||
+        h.host !== origin.slice(7) ||
+        fields.filter((k) => k === "host").length !== 1 ||
+        fields.some((k) => k === "forwarded" || k.startsWith("x-forwarded-")) ||
+        Object.values(cookies).some(
+          (name) =>
+            (h.cookie ?? "").split(";").filter((v) => v.trim().startsWith(`${name}=`)).length > 1,
+        ) ||
+        (h["sec-fetch-mode"] !== undefined && h["sec-fetch-mode"] !== "navigate") ||
+        !callbackBudget(browser, performance.now())
+      )
+        return failed();
+      const id = key((actor ? "sid:" : "pre:") + browser);
+      const entry = proofs.get(id);
+      if (!entry || entry.signingIn || entry.until <= performance.now()) return failed();
+      entry.signingIn = true;
+      try {
+        const result = await callback(
+          accounts(),
+          { provider, adapter, origin, actor, browser },
+          req.url,
+          flow,
+          () => !reply.raw.destroyed && proofs.get(id) === entry && entry.until > performance.now(),
+        );
+        if (!result) return failed();
+        reply.header("set-cookie", cookie(mode, "flow", "", 0));
+        if (result === "cancelled" || result === "linked")
+          return reply
+            .code(303)
+            .header("location", `${actor ? "/security" : "/"}#provider-${result}`)
+            .send();
+        proofs.delete(id);
+        reply.header("set-cookie", cookie(mode, "pre", "", 0));
+        reply.header(
+          "set-cookie",
+          cookie(mode, "sid", SessionHandle.parameter(result).toString("base64url"), 1800),
+        );
+        return reply.code(303).header("location", "/").send();
+      } catch {
+        return failed();
+      } finally {
+        entry.signingIn = false;
+      }
+    });
   app.register(async (routes) => {
     routes.removeAllContentTypeParsers();
     routes.addContentTypeParser(
@@ -166,7 +257,9 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
               _req.url.startsWith(controlPath)
                 ? 6
                 : _req.routeOptions.url === `${prefix}/email-confirm` ||
-                    _req.routeOptions.url === `${prefix}/reset-password`
+                    _req.routeOptions.url === `${prefix}/reset-password` ||
+                    _req.routeOptions.url === `${prefix}/external-link` ||
+                    _req.routeOptions.url === `${prefix}/external-unlink`
                   ? 3
                   : 2,
             ),
@@ -202,9 +295,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const cookieNames = (h.cookie ?? "").split(";").map((v) => v.trim().split("=")[0]);
       if (
         ambiguous ||
-        [cookies.sid, cookies.pre, cookies.host, cookies.guest].some(
-          (k) => cookieNames.indexOf(k) !== cookieNames.lastIndexOf(k),
-        ) ||
+        Object.values(cookies).some((k) => cookieNames.indexOf(k) !== cookieNames.lastIndexOf(k)) ||
         req.url !== req.routeOptions.url ||
         h.host !== origin.slice(7) ||
         Object.keys(h).some((k) => k === "forwarded" || k.startsWith("x-forwarded-")) ||
@@ -223,7 +314,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const sid = readCookie(req, cookies.sid);
       const authenticated = req.url.startsWith(meetingPath)
         ? sid !== undefined
-        : !["register", "login", ...recoveryActions].some(
+        : !["register", "login", "external-login", "external-status", ...recoveryActions].some(
             (action) => req.url === `${prefix}/${action}`,
           );
       const binding = authenticated ? sid : readCookie(req, cookies.pre);
@@ -382,6 +473,63 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const list = handle && (await listSessions(accounts(), handle));
       return list ? send(reply, 200, list) : send(reply, 401, { error: "expired" });
     });
+    const startBudget = budget(8, 60);
+    for (const action of externalActions) {
+      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+        const input = externalInput(action, req.body);
+        if (!input) return send(reply, 400, { error: "bad_request" });
+        const sid = readCookie(req, cookies.sid);
+        const actor = SessionHandle.parse(sid);
+        const browser = sid ?? readCookie(req, cookies.pre);
+        if (!browser || !SessionHandle.parse(browser))
+          return send(reply, 403, { error: "forbidden" });
+        if (input.action === "external-status")
+          return reply.send({ state: "providers", enabled, linked: [] });
+        if (!reads(browser, performance.now())) return send(reply, 429, { error: "limited" });
+        if (input.action === "external-list") {
+          if (!actor) return send(reply, 401, { error: "expired" });
+          const linked = enabled.length ? await links(accounts(), actor) : null;
+          if (!linked && !(await profile(accounts(), actor)))
+            return send(reply, 401, { error: "expired" });
+          return reply.send({
+            state: "providers",
+            enabled: linked ? enabled : [],
+            linked: linked ?? [],
+          });
+        }
+        if (!("provider" in input)) return send(reply, 400, { error: "bad_request" });
+        const provider = input.provider;
+        const adapter = adapters[provider];
+        if (!startBudget(browser, performance.now())) return send(reply, 429, { error: "limited" });
+        if (!adapter || (input.action === "external-link" && provider !== "google"))
+          return send(reply, 403, { error: "forbidden" });
+        let expected: Buffer | null = null;
+        if (input.action !== "external-login") {
+          if (!actor || !sid) return send(reply, 401, { error: "expired" });
+          const identity = await profile(accounts(), actor);
+          if (!identity) return send(reply, 401, { error: "expired" });
+          if (!securityBudget(identity.email, performance.now()))
+            return send(reply, 429, { error: "limited" });
+          expected = await verify(accounts(), identity.email, input.currentPassword);
+          if (!expected) return send(reply, 401, { error: "invalid_credentials" });
+          if (input.action === "external-unlink") {
+            if (!(await links(accounts(), actor, { provider, expected })))
+              return send(reply, 403, { error: "forbidden" });
+            return clearSession(req, reply, sid);
+          }
+        }
+        const start = await authorize(
+          accounts(),
+          { provider, adapter, origin, actor, browser },
+          expected,
+        );
+        if (!start) return send(reply, 403, { error: "forbidden" });
+        reply.header("set-cookie", cookie(mode, "flow", start.flow, 300));
+        // Isolated harness navigates only to its own consent fixture. No live credentials.
+        const url = `/__test/consent?provider=${provider}&${start.destination.searchParams.toString()}`;
+        return reply.send({ state: "consent", url });
+      });
+    }
     const resetBudget = budget(10, 60);
     const sendBudget = budget(5, 30);
     for (const action of recoveryActions) {

@@ -5,6 +5,7 @@
   "dependencies": {
     "@together/contracts": "workspace:*",
     "fastify": "5.12.10",
+    "jose": "6.3.1",
     "pg": "8.23.1"
   },
   "devDependencies": {

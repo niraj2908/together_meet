@@ -26,6 +26,7 @@ import { control } from "../../apps/api/src/database/control.ts";
 import { controlTests } from "./control.ts";
 import { instantTests } from "./instant.ts";
 import { lifecycleTests, restoreCases } from "./lifecycle.ts";
+import { externalTests } from "./external.ts";
 import { verificationTests } from "./verification.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
@@ -709,4 +710,5 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
     }
   });
   await lifecycleTests(t);
+  await externalTests(t);
 });

@@ -17,7 +17,7 @@ const address = () => `${randomUUID()}@example.invalid`;
 const makeCode = () => randomBytes(48).toString("base64url");
 const key = () => ({ key: randomUUID() });
 const bytes = SessionHandle.parameter;
-async function fixture(owner: Database, issuer: Database, verified = true) {
+export async function fixture(owner: Database, issuer: Database, verified = true) {
   const email = address(),
     password = randomUUID();
   await register(issuer, email, password);
@@ -32,7 +32,7 @@ async function fixture(owner: Database, issuer: Database, verified = true) {
   return { email, password, handle: session.handle, id: session.info.account };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
-async function issue(db: Database, email: string) {
+export async function issue(db: Database, email: string) {
   let code = "";
   await requestRecovery(db, email, {
     async deliver(to, value, _, purpose) {
@@ -41,7 +41,7 @@ async function issue(db: Database, email: string) {
   });
   return code;
 }
-const erase = (db: Database, f: Fixture, password = f.password) =>
+export const erase = (db: Database, f: Fixture, password = f.password) =>
   secureAccount(
     db,
     f.handle,
@@ -57,6 +57,16 @@ export async function restoreCases(owner: Database) {
       reset = await fixture(owner, issuer);
     const code = await issue(issuer, reset.email);
     assert.equal(code.length, 64);
+    await sql(
+      owner,
+      "INSERT INTO tm.external_identity VALUES('https://accounts.google.com',$1,$2,tm.now_ms())",
+      [randomUUID(), reset.id],
+    );
+    await sql(
+      owner,
+      "INSERT INTO tm.external_attempt(state_hash,issuer,browser,issued) VALUES($1,'https://github.com',$2,tm.now_ms())",
+      [randomBytes(32), randomBytes(32)],
+    );
     return {
       removed: removed.id,
       async mutate() {
@@ -77,6 +87,8 @@ export async function restoreCases(owner: Database) {
             "invalid_proof",
           );
           assert.equal((await sql(owner, "SELECT FROM tm.recovery_challenge")).length, 0);
+          assert.equal((await sql(owner, "SELECT FROM tm.external_identity")).length, 0);
+          assert.equal((await sql(owner, "SELECT FROM tm.external_attempt")).length, 0);
         } finally {
           await loginDb.close();
         }

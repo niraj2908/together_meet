@@ -1,3 +1,24 @@
+.providerOptions {
+  margin-block: var(--gap);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.providerOptions summary {
+  padding-block: 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.providerOptions > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  margin-top: var(--gap-sm);
+}
+.formArea :where(.providerOptions) .settingAction {
+  width: 100%;
+}
 .account.security {
   display: block;
   --title: clamp(1.85rem, 3vw, 2.5rem);

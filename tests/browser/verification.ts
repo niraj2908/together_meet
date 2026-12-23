@@ -8,12 +8,15 @@ import { setTimeout as wait } from "node:timers/promises";
 import { diagnostics } from "../../tools/dev.ts";
 import { status } from "../../tools/cluster.ts";
 import { checkSpace } from "../../tools/resources.ts";
+import { providerFixture } from "../provider-fixture.ts";
+import { Database } from "../../apps/api/src/database/pool.ts";
 
 assert.ok(
   process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
 );
 await status("test");
-const lifecycle = process.argv.includes("--lifecycle");
+const external = process.argv.includes("--external") ? providerFixture() : null;
+const lifecycle = !!external || process.argv.includes("--lifecycle");
 const output = resolve(".cache/verification-review");
 checkSpace("browser", [output]);
 mkdirSync(output, { recursive: true, mode: 0o700 });
@@ -24,13 +27,34 @@ const email = `review.${randomUUID()}@example.invalid`;
 const password = randomBytes(24).toString("hex");
 const next = randomBytes(24).toString("hex");
 let code = "";
-const app = await diagnostics({
-  async deliver(address, value, _, purpose) {
-    if ((purpose === "verify-email" ? 32 : 64) !== value.length) throw new Error();
-    if (address !== email) throw new Error();
-    code = value;
+const app = await diagnostics(
+  {
+    async deliver(address, value, _, purpose) {
+      if ((purpose === "verify-email" ? 32 : 64) !== value.length) throw new Error();
+      if (address !== email) throw new Error();
+      code = value;
+    },
   },
-});
+  external?.adapters,
+);
+let cancel = false;
+if (external) {
+  app.get("/__test/consent", async (req, reply) => {
+    const q = new URL(req.url, "http://127.0.0.1").searchParams;
+    const provider = q.get("provider");
+    const callback = `/api/v1/auth/callback/${provider}`;
+    if (
+      (provider !== "google" && provider !== "github") ||
+      q.get("redirect_uri") !== `http://127.0.0.1:${port}${callback}`
+    )
+      return reply.code(400).send();
+    const result = cancel ? "error=access_denied" : `code=${external.consent(q)}`;
+    return reply
+      .code(303)
+      .header("location", `${callback}?state=${q.get("state")}&${result}`)
+      .send();
+  });
+}
 try {
   const origin = await app.listen({ host: "127.0.0.1", port });
   const profile = mkdtempSync(resolve(output, "profile-"));
@@ -255,6 +279,75 @@ try {
       "verified identity",
     );
     await shot("verified");
+    if (external) {
+      await click(".providerOptions summary");
+      await click(".providerOptions .settingAction");
+      await size(320, 650);
+      await click(".providerOptions .cancel");
+      await until(
+        "document.activeElement?.innerText==='Link Google'",
+        "provider focus restoration",
+      );
+      await click(".providerOptions .settingAction");
+      await enter("#currentPassword", next);
+      await click(".providerOptions .primary");
+      await until(
+        "document.querySelector('.providerOptions button')?.innerText==='Unlink Google'",
+        "confirmed Google binding",
+      );
+      assert.ok(await view("location.pathname==='/security'&&!location.search&&!location.hash"));
+      await click(".backLink");
+      await click("summary[aria-label='Account menu']");
+      await click(".signOut");
+      await element("#email");
+      await click(".providerOptions summary");
+      await size(390, 844);
+      cancel = true;
+      await click(".providerOptions .settingAction");
+      await until(
+        "document.querySelector('.providerOptions')?.innerText.includes('Request cancelled')",
+        "provider cancellation",
+      );
+      cancel = false;
+      await click(".providerOptions .settingAction");
+      await element(".newMeeting");
+      assert.ok(await view("location.pathname==='/'&&!location.search&&!location.hash"));
+      await settings();
+      await click(".providerOptions summary");
+      await click(".providerOptions .settingAction");
+      await size(768, 1024);
+      await enter("#currentPassword", next);
+      await click(".providerOptions .primary");
+      await until(
+        "document.querySelector('.notice')?.innerText.includes('Sign-in removed')",
+        "unlink",
+      );
+      // GitHub has no verifiable fresh-auth claim. Seed only this trial's existing binding.
+      const owner = new Database("test", "operator");
+      try {
+        external.control.id = Number.parseInt(randomBytes(5).toString("hex"), 16) + 1;
+        await owner.transaction(async (c) => {
+          const r = await c.query(
+            "INSERT INTO tm.external_identity SELECT 'https://github.com',$1,account,tm.now_ms() FROM tm.email_identity WHERE email=$2 AND offline_verified",
+            [String(external.control.id), email],
+          );
+          assert.equal(r.rowCount, 1);
+        });
+      } finally {
+        await owner.close();
+      }
+      await click(".providerOptions summary");
+      await click("[data-provider=github]");
+      await element(".newMeeting");
+      assert.equal(external.control.accesses, 1);
+      assert.ok(await view("location.pathname==='/'&&!location.search&&!location.hash"));
+      await settings();
+      await click(".providerOptions summary");
+      await until(
+        "document.querySelector('.providerOptions button')?.innerText==='Link Google'",
+        "binding removed",
+      );
+    }
     if (lifecycle) {
       await click(".backLink");
       await click("summary[aria-label='Account menu']");
@@ -333,9 +426,11 @@ try {
       ),
     );
     console.log(
-      lifecycle
-        ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
-        : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
+      external
+        ? "Chrome isolated link, cancellation, Google and GitHub login, unlink, password recovery and deletion passed"
+        : lifecycle
+          ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
+          : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
     );
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)

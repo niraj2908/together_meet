@@ -26,6 +26,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5B](../reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds a lazy 2,004 B gzip recovery panel. Entry JavaScript is 74,969 B (+124), initial static gzip is 87,436 B (+166), and account security is 5,208 B (+302). The cold local visit used nine requests and 289,766 B including headers. Keep recovery code out of the initial path and hashing within the existing concurrency limit.
 
+[Stage 2.5C-1](../reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) measures 75,262 B entry JavaScript (+293 B) and 87,803 B initial static gzip (+367 B). The disclosure control loads the 2,151 B provider module on demand. No provider SDK, discovery, third-party page load or additional status request on the ordinary collapsed sign-in screen.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

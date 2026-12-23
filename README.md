@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5C-1](docs/reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) adds **Google and GitHub sign-in** and **Account security → Linked identities**. Providers remain disabled during normal use. The isolated harness exercises both sign-ins with synthetic identities and Google linking with proof of recent authentication. GitHub linking remains unavailable. Password replacement removes linked sign-ins.
+
 [Stage 2.5B](docs/reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds **Forgot password** and **Account security → Delete account**. Recovery works only for verified synthetic accounts in isolated tests. Local development sends no email. Unverified signups expire after 24 hours. Deletion requires the current password and ends all sessions. Review the [migration and retention instructions](docs/engineering/DATABASE_DEVELOPMENT.md) before updating an existing database.
 
 [Stage 2.5A](docs/reports/STAGE_02_5A_EMAIL_VERIFICATION.md) adds **Account security → Verify email**. Normal local use explains why delivery is unavailable. Only the [isolated test harness](docs/engineering/TESTING_STRATEGY.md) exercises offline codes, mandatory password replacement and sign-out everywhere. It sends no mail and proves no real mailbox ownership.

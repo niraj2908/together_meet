@@ -8,9 +8,18 @@ import {
 } from "@together/contracts";
 import { Verification } from "./verification.tsx";
 import { sessionSummary, replacementProblem } from "./presentation.ts";
-import { BrandBar, call, errors, Icon, PasswordField, Feedback } from "./account-ui.tsx";
+import {
+  BrandBar,
+  call,
+  errors,
+  Icon,
+  PasswordField,
+  Feedback,
+  ExternalOptions,
+} from "./account-ui.tsx";
 
 type Props = {
+  providerResult: string;
   auth: Extract<AuthState, { state: "signed_in" }>;
   dark: boolean;
   toggle: () => void;
@@ -87,7 +96,7 @@ function SessionRow({
   );
 }
 
-export default function Security({ auth, dark, toggle, leave }: Props) {
+export default function Security({ auth, dark, toggle, leave, providerResult }: Props) {
   const [data, setData] = useState<SessionList | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -351,7 +360,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
             <section className="passwordLine">
               <div>
                 <h2>Password</h2>
-                <p>Changing your password signs you out everywhere.</p>
+                <p>Changing your password signs you out everywhere and removes linked sign-ins.</p>
               </div>
               <button
                 type="button"
@@ -420,6 +429,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
                 </button>
               </div>
             </section>
+            <ExternalOptions auth={auth} manage returned={providerResult} leave={leave} />
             <section className="passwordLine">
               <div>
                 <h2>Delete account</h2>
@@ -459,7 +469,7 @@ export default function Security({ auth, dark, toggle, leave }: Props) {
               {deleting ? (
                 "This cannot be undone. Your meetings end and all devices sign out. Limited records may remain until meeting cleanup and backup expiry."
               ) : changing ? (
-                "This signs you out everywhere. Sign in again with your new password."
+                "This signs you out everywhere and removes linked sign-ins. Sign in again with your new password."
               ) : choice.target ? (
                 <>
                   End the session started {stamp(choice.target.created)}? This browser stays signed

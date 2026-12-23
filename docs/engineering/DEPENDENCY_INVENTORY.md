@@ -1,5 +1,11 @@
 # Dependency inventory
 
+## Stage 2.5C-1 · 2026-12-23
+
+The API pins [jose 6.3.1](https://registry.npmjs.org/jose/6.3.1) by [panva](https://github.com/panva/jose), released December 8 following 6.3.0 on December 5. MIT permits commercial redistribution with copyright and license notices. Registry metadata and lockfile SHA-512 match. Zero descendants, optional packages, native binaries or install hooks. Scripts remain disabled. The lockfile audit reported zero advisories. Registry unpacked size 226,092 B, installed package allocation 416 KiB locally. Frozen offline install passed. No separate cold installation or isolated memory benchmark.
+
+Node Web Crypto alone would require maintaining JWT validation and JWKS selection. [ADR-0007](../architecture/decisions/ADR-0007-authentication-strategy.md) compares replacement clients. Keep jose server-only. Google key resolution uses a pinned HTTPS destination and bounded responses. The synthetic suite supplies its own keys in memory. Reject login when verification is unavailable.
+
 ## Stage 2.1 additions · 2026-12-18
 
 The API needs a PostgreSQL wire client with explicit transaction ownership. Node core has no equivalent client. Replacing pg would require a new adapter and rerunning [the same safety tests](TESTING_STRATEGY.md). Registry stable tags, publication history, integrity fields and local manifests were checked before the trial.

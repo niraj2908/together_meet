@@ -46,6 +46,14 @@ Keep the framework decision proposed. Reuse the issuer and account lock for [rec
 
 Follow the [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) for uniform receipts, bounded single-use secrets and fresh sign-in after reset. Moving lookup and delivery off the request path limits timing differences. A bounded in-process dispatcher can lose requests on failure. Reliable private delivery, change notifications and production abuse controls need separate evidence.
 
+## Stage 2.5C-1 · 2026-12-23
+
+**Framework decision remains proposed.** Keep provider adapters behind the existing Fastify issuer and PostgreSQL session boundary. [jose 6.3.1](https://github.com/panva/jose) verifies signed Google ID tokens against a fixed JWKS endpoint. Native fetch, crypto and URL APIs cover the two fixed authorization-code flows. No second session store, framework migrations, dynamic discovery or general-purpose token cache.
+
+[openid-client 6.9.1](https://registry.npmjs.org/openid-client/6.9.1) would supply more protocol machinery and bring jose and [oauth4webapi 3.8.9](https://registry.npmjs.org/oauth4webapi/3.8.9). Reconsider it for additional issuers or discovery. The narrower choice requires us to maintain callback validation, claim restrictions, PKCE and provider-specific error handling. See [dependency review](../../engineering/DEPENDENCY_INVENTORY.md) and [trial evidence and live gates](../../reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md).
+
+Apply [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) and the [OWASP OAuth guidance](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html) for distinct callbacks, browser correlation, one-time state, PKCE S256 and issuer validation. [Google](https://developers.google.com/identity/openid-connect/reference) documents conditional signed authentication time. [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) documents an account picker without equivalent freshness evidence. Allow GitHub sign-in for an existing binding only. Keep GitHub linking closed.
+
 ## Selection gates and costs
 
 1. Require the [session tests](../../security/SESSION_SECURITY.md), no unapproved network traffic and no bearer values in stored session rows, logs or device listings. Better Auth documents a token field and token-based revocation. Prove supported digest storage or an equivalent reviewed isolation mechanism, opaque device handles and immediate revocation before adoption. Do not fork cryptography. Reject the integration on failure.

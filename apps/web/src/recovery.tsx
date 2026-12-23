@@ -182,7 +182,8 @@ export default function Recovery({ csrf, back }: Props) {
                 problem={problem("confirmation")}
               />
               <p className="intro">
-                Resetting signs you out everywhere and disconnects your meetings.
+                Resetting signs you out everywhere, removes linked sign-ins and disconnects your
+                meetings.
               </p>
             </>
           )}

@@ -1,8 +1,10 @@
-import { useState, type Ref } from "react";
+import { lazy, Suspense, useState, type Ref } from "react";
+import type { ExternalProps } from "./external.tsx";
 import { passwordHint } from "./presentation.ts";
 import {
   isAuthResult,
   type RecoveryAction,
+  type ExternalAction,
   type VerificationAction,
   type AuthFailure,
   type AuthResult,
@@ -85,7 +87,13 @@ export async function call(
   return result;
 }
 export async function exchange(
-  action: Action | "sessions" | SecurityAction | VerificationAction | RecoveryAction,
+  action:
+    | Action
+    | "sessions"
+    | SecurityAction
+    | VerificationAction
+    | RecoveryAction
+    | ExternalAction,
   signal: AbortSignal,
   csrf?: string,
   payload?: unknown,
@@ -108,6 +116,28 @@ export async function exchange(
   const result: unknown = await response.json();
   if (!result || typeof result !== "object" || response.ok === "error" in result) throw new Error();
   return result;
+}
+const External = lazy(() =>
+  import("./external.tsx").catch(() => ({
+    default: () => <p role="alert">Sign-in options unavailable. Refresh to retry.</p>,
+  })),
+);
+export function ExternalOptions(props: ExternalProps) {
+  const [open, setOpen] = useState(!!props.returned);
+  return (
+    <details
+      className="providerOptions"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>{props.manage ? "Linked identities" : "Google and GitHub sign-in"}</summary>
+      {open && (
+        <Suspense fallback={<p role="status">Checking sign-in options…</p>}>
+          <External {...props} />
+        </Suspense>
+      )}
+    </details>
+  );
 }
 export function routeUnavailable() {
   return {

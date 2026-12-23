@@ -40,6 +40,8 @@ Every feature still ships with usable responsive controls, keyboard access, clea
 
 [Stage 2.5B](../reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) exercises signed-out reset, reauthenticated deletion, expiry and stale credential suppression in isolation. I1 remains open. Demonstrate independent current deletion records across disaster recovery, purge scheduling and alerts, private delivery with change notifications, shared abuse controls and a safe path for an identity whose old verifier was discarded. Keep visual refinements in the product-wide UI/UX milestone.
 
+[Stage 2.5C-1](../reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) verifies isolated provider sign-in and explicit linking with signed Google freshness evidence. I1 still requires live provider qualification, a defensible fresh-proof path before GitHub linking, independent user notifications, revocation handling, restore and suspension operations. Preserve existing identity and delivery gates. Passkeys remain Stage 2.5C-2.
+
 These work packages prioritize existing requirements. None authorizes infrastructure or the next implementation.
 
 | Priority | Scope | Exit evidence required |

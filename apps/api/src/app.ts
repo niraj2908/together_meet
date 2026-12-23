@@ -8,6 +8,7 @@ import {
   securityActions,
   verificationActions,
   recoveryActions,
+  externalActions,
 } from "@together/contracts";
 import { host } from "./config.ts";
 import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
@@ -68,6 +69,7 @@ export function createApp(auth?: LocalAuth) {
           ...securityActions,
           ...verificationActions,
           ...recoveryActions,
+          ...externalActions,
         ].some((name) => request.routeOptions.url === `${prefix}/${name}`));
     if (
       request.headers["transfer-encoding"] ||

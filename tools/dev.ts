@@ -4,6 +4,7 @@ import { build } from "vite";
 import { createApp } from "../apps/api/src/app.ts";
 import { port } from "../apps/api/src/config.ts";
 import type { OfflineDelivery } from "../apps/api/src/verification.ts";
+import type { Adapters } from "../apps/api/src/providers.ts";
 import { start } from "../apps/api/src/start.ts";
 
 const contentTypes = new Map([
@@ -12,12 +13,13 @@ const contentTypes = new Map([
   [".svg", "image/svg+xml"],
 ]);
 
-export async function diagnostics(offlineDelivery?: OfflineDelivery) {
+export async function diagnostics(offlineDelivery?: OfflineDelivery, testProviders?: Adapters) {
   const trial = process.env.TM_DB_TEST;
   if (trial !== undefined && trial !== "isolated") throw new Error("invalid_test_selector");
   // Publish one complete build at a time. Never resolve request paths on disk.
   const app = createApp({
     ...(offlineDelivery ? { offlineDelivery } : {}),
+    ...(testProviders ? { testProviders } : {}),
     environment: trial === "isolated" ? "test" : "dev",
     port: port(process.env.API_PORT, 5173),
   });
