@@ -12,6 +12,10 @@ import {
   providers,
   externalActions,
   externalInput,
+  passkeyActions,
+  passkeyInput,
+  passkeyLoginActions,
+  trialOrigin,
   passwordProblem,
   recoveryActions,
   recoveryInput,
@@ -33,6 +37,7 @@ import {
   verify,
 } from "./database/accounts.ts";
 import { links } from "./database/external.ts";
+import { begin, claim, manage } from "./database/passkeys.ts";
 import { authorize, callback, callbackPath } from "./external.ts";
 import type { Adapters } from "./providers.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
@@ -101,7 +106,7 @@ export function budget(individual = 8, total = 40) {
   };
 }
 
-// Control mutations allow six flat strings. Email confirmation and password reset allow three. Other routes keep their two-field cap. Count lexical strings
+// Control and passkey mutations allow up to six flat strings. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
 function parse(body: Buffer, maximum: number): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
@@ -123,6 +128,7 @@ export type LocalAuth = {
   port: number;
   offlineDelivery?: OfflineDelivery;
   testProviders?: Adapters;
+  passkeyTrial?: true;
 };
 
 export function authRoutes(app: FastifyInstance, options: LocalAuth) {
@@ -145,7 +151,16 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     throw new Error("isolated_providers_only");
   const adapters = options.testProviders ?? {};
   const enabled = providers.filter((p) => !!adapters[p]);
-  const origin = `http://127.0.0.1:${options.port}`;
+  if (
+    options.passkeyTrial &&
+    (options.environment !== "test" ||
+      process.env.TM_DB_TEST !== "isolated" ||
+      !/^[0-9a-f]{16}$/.test(process.env.TM_DB_TRIAL ?? "") ||
+      options.port !== 5219 ||
+      options.testProviders)
+  )
+    throw new Error("isolated_passkeys_only");
+  const origin = options.passkeyTrial ? trialOrigin : `http://127.0.0.1:${options.port}`;
   const mode = "loopback";
   const cookies = names(mode);
   const allowed = budget();
@@ -254,7 +269,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
             null,
             parse(
               body,
-              _req.url.startsWith(controlPath)
+              _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
                 ? 6
                 : _req.routeOptions.url === `${prefix}/email-confirm` ||
                     _req.routeOptions.url === `${prefix}/reset-password` ||
@@ -314,9 +329,14 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const sid = readCookie(req, cookies.sid);
       const authenticated = req.url.startsWith(meetingPath)
         ? sid !== undefined
-        : !["register", "login", "external-login", "external-status", ...recoveryActions].some(
-            (action) => req.url === `${prefix}/${action}`,
-          );
+        : ![
+            "register",
+            "login",
+            "external-login",
+            "external-status",
+            ...recoveryActions,
+            ...passkeyLoginActions,
+          ].some((action) => req.url === `${prefix}/${action}`);
       const binding = authenticated ? sid : readCookie(req, cookies.pre);
       const header = h["x-csrf-token"];
       const expected = binding
@@ -473,6 +493,90 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       const list = handle && (await listSessions(accounts(), handle));
       return list ? send(reply, 200, list) : send(reply, 401, { error: "expired" });
     });
+    const passkeyBudget = budget(24, 120);
+    for (const action of options.passkeyTrial ? passkeyActions : []) {
+      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+        const input = passkeyInput(action, req.body);
+        if (!input) return send(reply, 400, { error: "bad_request" });
+        const sid = readCookie(req, cookies.sid);
+        const value = sid ?? readCookie(req, cookies.pre);
+        const browser = SessionHandle.parse(value);
+        if (!browser || !value) return send(reply, 403, { error: "forbidden" });
+        if (!passkeyBudget(value, performance.now())) return send(reply, 429, { error: "limited" });
+        const db = accounts();
+        const denied = () => send(reply, 401, { error: "invalid_proof" });
+        const done = () => send(reply, 200, { state: "updated" });
+        switch (input.action) {
+          case "passkey-list": {
+            const items = await manage(db, browser);
+            return items
+              ? reply.send({ state: "passkeys", items })
+              : send(reply, 401, { error: "expired" });
+          }
+          case "passkey-enroll":
+          case "passkey-remove": {
+            const identity = await profile(db, browser);
+            if (!identity) return send(reply, 401, { error: "expired" });
+            if (!identity.verified) return denied();
+            if (!securityBudget(identity.email, performance.now()))
+              return send(reply, 429, { error: "limited" });
+            const expected = await verify(db, identity.email, input.currentPassword);
+            if (!expected) return send(reply, 401, { error: "invalid_credentials" });
+            if (input.action === "passkey-remove") {
+              const result = await manage(db, browser, { expected, reference: input.reference });
+              return result ? clearSession(req, reply, value) : denied();
+            }
+            const options = await begin(db, browser, expected);
+            return options ? reply.send({ state: "options", options }) : denied();
+          }
+          case "passkey-login": {
+            const options = await begin(db, browser);
+            return options ? reply.send({ state: "options", options }) : denied();
+          }
+          case "passkey-cancel-login":
+          case "passkey-cancel-enrollment":
+            await claim(
+              db,
+              input.action === "passkey-cancel-login" ? "login" : "enroll",
+              browser,
+              input.challenge,
+              null,
+            );
+            return done();
+          case "passkey-register": {
+            const { registerPasskey } = await import("./passkeys.ts");
+            return (await registerPasskey(db, browser, input)) ? done() : denied();
+          }
+          case "passkey-assert": {
+            const id = key(`pre:${value}`);
+            const entry = proofs.get(id);
+            if (
+              !entry ||
+              entry.signingIn ||
+              entry.until <= performance.now() ||
+              entry.value !== req.headers["x-csrf-token"]
+            )
+              return send(reply, 403, { error: "forbidden" });
+            entry.signingIn = true;
+            try {
+              const { authenticatePasskey } = await import("./passkeys.ts");
+              const handle = await authenticatePasskey(db, browser, input);
+              if (!handle || proofs.get(id) !== entry || entry.until <= performance.now())
+                return denied();
+              proofs.delete(id);
+              reply.header("set-cookie", cookie(mode, "pre", "", 0));
+              reply.header(
+                "set-cookie",
+                cookie(mode, "sid", SessionHandle.parameter(handle).toString("base64url"), 1800),
+              );
+              return done();
+            } finally {
+              entry.signingIn = false;
+            }
+          }
+        }
+      });
+    }
     const startBudget = budget(8, 60);
     for (const action of externalActions) {
       routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {

@@ -9,6 +9,8 @@ import {
   verificationActions,
   recoveryActions,
   externalActions,
+  passkeyActions,
+  trialRP,
 } from "@together/contracts";
 import { host } from "./config.ts";
 import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
@@ -49,10 +51,10 @@ export function createApp(auth?: LocalAuth) {
 
   app.addHook("onRequest", async (request, reply) => {
     reply.headers(headers);
-    const authority = `${host}:${request.socket.localPort ?? auth?.port}`;
+    const authority = `${auth?.passkeyTrial ? trialRP : host}:${request.socket.localPort ?? auth?.port}`;
     const origin = request.headers.origin;
     if (
-      (request.socket.localPort && request.headers.host !== authority) ||
+      ((request.socket.localPort || auth?.passkeyTrial) && request.headers.host !== authority) ||
       (origin !== undefined && origin !== `http://${authority}`)
     ) {
       return reply.code(403).send({ error: "forbidden" });
@@ -70,6 +72,7 @@ export function createApp(auth?: LocalAuth) {
           ...verificationActions,
           ...recoveryActions,
           ...externalActions,
+          ...(auth.passkeyTrial ? passkeyActions : []),
         ].some((name) => request.routeOptions.url === `${prefix}/${name}`));
     if (
       request.headers["transfer-encoding"] ||

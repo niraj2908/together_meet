@@ -32,9 +32,10 @@ async function main() {
     try {
       const records = await db.transaction(
         async (c) =>
-          (await c.query("SELECT tm.clean_recovery()+tm.clean_external() AS n")).rows[0]?.n,
+          (await c.query("SELECT tm.clean_recovery()+tm.clean_external()+tm.clean_passkeys() AS n"))
+            .rows[0]?.n,
       );
-      if (!Number.isInteger(records) || records < 0 || records > 48)
+      if (!Number.isInteger(records) || records < 0 || records > 64)
         throw new DatabaseError("invalid_cleanup");
       let units = 0;
       while (units < 16) {
@@ -47,7 +48,7 @@ async function main() {
       }
       console.log(
         env,
-        "expired recovery, external and fence records retired",
+        "expired recovery, external, passkey and fence records retired",
         records,
         "account work units",
         units,
@@ -133,8 +134,13 @@ async function main() {
             AND has_function_privilege('tm.external_claim(text,bytea,bytea,bytea)','EXECUTE')
             AND has_function_privilege('tm.external_finish(bytea,bytea,text,bytea,bigint)','EXECUTE')
             AND has_function_privilege('tm.external_links(bytea,text,bytea)','EXECUTE')
+            AND has_function_privilege('tm.passkey_begin(text,bytea,bytea,bytea,bytea)','EXECUTE')
+            AND has_function_privilege('tm.passkey_claim(text,bytea,bytea,bytea,bytea,bytea)','EXECUTE')
+            AND has_function_privilege('tm.passkey_enroll(bytea,bytea,bytea,bytea,bytea,bigint,boolean,boolean,text)','EXECUTE')
+            AND has_function_privilege('tm.passkey_login(bytea,bytea,bytea,bytea,bigint,boolean,boolean)','EXECUTE')
+            AND has_function_privilege('tm.passkey_manage(bytea,uuid,bytea)','EXECUTE')
             AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-                AND has_function_privilege(oid,'EXECUTE'))=15 END`);
+                AND has_function_privilege(oid,'EXECUTE'))=20 END`);
             if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
           });
         } finally {

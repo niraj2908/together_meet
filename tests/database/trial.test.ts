@@ -27,6 +27,7 @@ import { controlTests } from "./control.ts";
 import { instantTests } from "./instant.ts";
 import { lifecycleTests, restoreCases } from "./lifecycle.ts";
 import { externalTests } from "./external.ts";
+import { passkeyTests } from "./passkeys.ts";
 import { verificationTests } from "./verification.ts";
 import { securityTests } from "./security.ts";
 import { dbSpace } from "../../tools/resources.ts";
@@ -67,7 +68,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
         /unsupported_migration/,
       );
       const bad = {
-        name: "0011_bad.sql",
+        name: `${String(migrations().length + 1).padStart(4, "0")}_bad.sql`,
         sql: "CREATE TABLE tm.partial(id integer)\n-- next\nCREATE TABLE tm.broken(",
       };
       await assert.rejects(migrate(migrator, false, [...migrations(), bad]), /database_42601/);
@@ -711,4 +712,5 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   });
   await lifecycleTests(t);
   await externalTests(t);
+  await passkeyTests(t);
 });

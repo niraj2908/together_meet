@@ -7,7 +7,7 @@ import { parseSync, Visitor } from "vite";
 const packages = {
   "packages/contracts": [],
   "apps/web": ["@together/contracts", "react", "react-dom"],
-  "apps/api": ["@together/contracts", "fastify", "jose", "pg"],
+  "apps/api": ["@simplewebauthn/server", "@together/contracts", "fastify", "jose", "pg"],
 };
 test("runtime dependencies, literal imports and re-exports respect workspace boundaries", () => {
   for (const [dir, allowed] of Object.entries(packages)) {
@@ -38,6 +38,8 @@ test("runtime dependencies, literal imports and re-exports respect workspace bou
         },
       }).visit(program);
       for (const name of names) {
+        if (name.startsWith("@simplewebauthn/"))
+          assert.equal(path, resolve("apps/api/src/passkeys.ts"));
         if (name === "jose" || name.startsWith("jose/"))
           assert.equal(path, resolve("apps/api/src/providers.ts"));
         if (name === "pg" || name.startsWith("pg/"))

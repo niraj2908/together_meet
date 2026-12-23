@@ -3,6 +3,7 @@ import { canonicalEmail, parseLocator, passwordProblem, type AuthState } from "@
 import {
   BrandBar,
   ExternalOptions,
+  PasskeyOptions,
   call,
   errors,
   Feedback,
@@ -390,6 +391,9 @@ export function Account() {
                 >
                   Forgot password?
                 </button>
+              )}
+              {!signup && session?.state === "guest" && (
+                <PasskeyOptions auth={session} ready={() => void run("session")} />
               )}
               {!signup && session?.state === "guest" && invitation === null && (
                 <ExternalOptions auth={session} returned={providerResult} />

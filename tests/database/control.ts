@@ -184,6 +184,41 @@ export async function controlTests(t: TestContext, owner: Database, db: Database
       );
     },
   );
+  await t.test("passkey sessions cannot offer or receive password-only delegation", async () => {
+    const { host, room, locator } = await setup();
+    const member = await account(true);
+    await instant(db, member, "join", { ...key(), locator });
+    await act(host, "all", await sync(host, room));
+    const attendee = await connect(member, room);
+    const password = await sync(host, room);
+    assert.ok(person(password, attendee.self).eligible);
+    const mark = (handle: SessionHandle, via: boolean) =>
+      sql(owner, "UPDATE tm.account_session SET via_passkey=$2 WHERE digest=sha256($1)", [
+        SessionHandle.parameter(handle),
+        via,
+      ]);
+    await mark(member.account, true);
+    const current = await sync(host, room);
+    assert.equal(person(current, attendee.self).eligible, false);
+    assert.deepEqual(await run(host, "offer", mutation(current, person(current, attendee.self))), {
+      error: "denied",
+    });
+    await mark(member.account, false);
+    await mark(host.account, true);
+    const restricted = await sync(host, room);
+    assert.equal(person(restricted, attendee.self).eligible, false);
+    assert.deepEqual(
+      await run(host, "offer", mutation(restricted, person(restricted, attendee.self))),
+      { error: "denied" },
+    );
+    await mark(host.account, false);
+    await act(host, "offer", current, person(current, attendee.self));
+    await mark(member.account, true);
+    const asked = await sync(member, room);
+    assert.equal(asked.offer, false);
+    assert.deepEqual(await run(member, "accept", mutation(asked)), { error: "denied" });
+  });
+
   await t.test(
     "verified delegation needs acceptance and fresh revisions, owner absence freezes approvals",
     async () => {

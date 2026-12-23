@@ -1,5 +1,13 @@
 # Dependency inventory
 
+## Stage 2.5C-2 · 2026-12-23
+
+The API pins [@simplewebauthn/server 14.2.1](https://registry.npmjs.org/@simplewebauthn/server/14.2.1) by iamkale ([upstream](https://github.com/MasterKale/SimpleWebAuthn)), released December 15 following 14.2.0 on December 8. Node ≥22, tested on Node 26.15.1. Registry SHA-512 matched the lock. The server uses Node Web Crypto and pure JS dependencies. No native binary, install lifecycle, optional or peer dependency in this graph. Its transitive X.509 declarations use [Node Web Crypto aliases](../../apps/api/src/webcrypto.d.ts) to keep the API free of DOM globals.
+
+Ten direct dependencies, 24 descendants in total. The 25 installed packages declare 21 MIT, two 0BSD, one BSD-3-Clause and one Apache-2.0 license. Commercial use requires preserving applicable notices and terms. Registry unpacked size for the top package was 893,329 B. Files in the installed graph occupied 7,475,200 B including shared files. No cold-store or isolated memory measurement. Scripts disabled, frozen offline installation passed, registry audit reported zero advisories. The prior [certificate chain advisory](https://github.com/MasterKale/SimpleWebAuthn/security/advisories/GHSA-6hxq-p678-4hr2) predates the pin. Keep attestation disabled and review advisories before each upgrade.
+
+Load the verifier only for a submitted trial proof. The browser uses native JSON conversion with no additional package or external destination. [ADR-0007](../architecture/decisions/ADR-0007-authentication-strategy.md) records alternatives. A replacement must verify stored COSE keys, flags and counters against the same signed fixture and browser suite or require re-enrollment.
+
 ## Stage 2.5C-1 · 2026-12-23
 
 The API pins [jose 6.3.1](https://registry.npmjs.org/jose/6.3.1) by [panva](https://github.com/panva/jose), released December 8 following 6.3.0 on December 5. MIT permits commercial redistribution with copyright and license notices. Registry metadata and lockfile SHA-512 match. Zero descendants, optional packages, native binaries or install hooks. Scripts remain disabled. The lockfile audit reported zero advisories. Registry unpacked size 226,092 B, installed package allocation 416 KiB locally. Frozen offline install passed. No separate cold installation or isolated memory benchmark.

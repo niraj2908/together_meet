@@ -1,3 +1,4 @@
+export * from "./passkeys.ts";
 export * from "./external.ts";
 export * from "./recovery.ts";
 export * from "./control.ts";

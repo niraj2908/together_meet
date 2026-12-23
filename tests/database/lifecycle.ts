@@ -12,6 +12,10 @@ import { recoveryStep } from "../../apps/api/src/database/recovery.ts";
 import { SessionHandle, sessions } from "../../apps/api/src/database/sessions.ts";
 import { recoveryProof, requestRecovery, resetPassword } from "../../apps/api/src/recovery.ts";
 import { contend, sql } from "./fixtures.ts";
+import { begin as startPasskey } from "../../apps/api/src/database/passkeys.ts";
+import { verify } from "../../apps/api/src/database/accounts.ts";
+import { registerPasskey } from "../../apps/api/src/passkeys.ts";
+import { authenticator } from "./authenticator.ts";
 
 const address = () => `${randomUUID()}@example.invalid`;
 const makeCode = () => randomBytes(48).toString("base64url");
@@ -57,6 +61,14 @@ export async function restoreCases(owner: Database) {
       reset = await fixture(owner, issuer);
     const code = await issue(issuer, reset.email);
     assert.equal(code.length, 64);
+    const expected = await verify(issuer, reset.email, reset.password);
+    assert.ok(expected);
+    const attempt = await startPasskey(issuer, reset.handle, expected);
+    assert.ok(attempt);
+    assert.ok(
+      await registerPasskey(issuer, reset.handle, authenticator().registration(attempt.challenge)),
+    );
+    assert.ok(await startPasskey(issuer, SessionHandle.create()));
     await sql(
       owner,
       "INSERT INTO tm.external_identity VALUES('https://accounts.google.com',$1,$2,tm.now_ms())",
@@ -89,6 +101,12 @@ export async function restoreCases(owner: Database) {
           assert.equal((await sql(owner, "SELECT FROM tm.recovery_challenge")).length, 0);
           assert.equal((await sql(owner, "SELECT FROM tm.external_identity")).length, 0);
           assert.equal((await sql(owner, "SELECT FROM tm.external_attempt")).length, 0);
+          for (const q of [
+            "SELECT FROM tm.passkey",
+            "SELECT FROM tm.passkey_attempt",
+            "SELECT FROM tm.passkey_owner",
+          ])
+            assert.equal((await sql(owner, q)).length, 0);
         } finally {
           await loginDb.close();
         }

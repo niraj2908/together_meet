@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5C-2 · 2026-12-23
+
+[Passkeys](docs/reports/STAGE_02_5C_2_PASSKEYS.md) add discoverable sign-in and authenticated credential management to the isolated localhost trial. Migrations 0012 and 0013 bind ceremonies to the existing issuer and preserve password-only delegation. Production RP ownership, recovery operations, cross-browser and physical authenticator qualification remain open.
+
 ## Stage 2.5C-1 · 2026-12-23
 
 [External authentication foundation](docs/reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) adds synthetic Google and GitHub sign-in for existing explicit bindings, Google linking with fresh proof, password-confirmed unlink, and migration 0011. Verified 66 unit, 2 integration and 63 PostgreSQL tests plus isolated Chrome. Developer data untouched. Real providers, GitHub linking and production assurance remain gated. Passkeys are outside this stage.

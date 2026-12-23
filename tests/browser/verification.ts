@@ -16,12 +16,13 @@ assert.ok(
 );
 await status("test");
 const external = process.argv.includes("--external") ? providerFixture() : null;
-const lifecycle = !!external || process.argv.includes("--lifecycle");
+const passkeys = process.argv.includes("--passkeys");
+const lifecycle = passkeys || !!external || process.argv.includes("--lifecycle");
 const output = resolve(".cache/verification-review");
 checkSpace("browser", [output]);
 mkdirSync(output, { recursive: true, mode: 0o700 });
 assert.equal(realpathSync(output), output);
-const port = 5217;
+const port = passkeys ? 5219 : 5217;
 process.env.API_PORT = String(port);
 const email = `review.${randomUUID()}@example.invalid`;
 const password = randomBytes(24).toString("hex");
@@ -36,6 +37,7 @@ const app = await diagnostics(
     },
   },
   external?.adapters,
+  passkeys ? true : undefined,
 );
 let cancel = false;
 if (external) {
@@ -56,7 +58,8 @@ if (external) {
   });
 }
 try {
-  const origin = await app.listen({ host: "127.0.0.1", port });
+  const bound = await app.listen({ host: "127.0.0.1", port });
+  const origin = passkeys ? `http://localhost:${port}` : bound;
   const profile = mkdtempSync(resolve(output, "profile-"));
   const chrome = spawn(
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -80,6 +83,7 @@ try {
     serial = 0,
     buffer = "";
   type Result = {
+    authenticatorId: string;
     targetId: string;
     sessionId: string;
     data: string;
@@ -190,6 +194,22 @@ try {
   try {
     const { targetId } = await cmd("Target.createTarget", { url: "about:blank" });
     sessionId = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+    const virtual = async () => {
+      const { authenticatorId } = await cmd("WebAuthn.addVirtualAuthenticator", {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      });
+      assert.ok(authenticatorId);
+      return authenticatorId;
+    };
+    if (passkeys) await cmd("WebAuthn.enable", { enableUI: false });
+    const first = passkeys ? await virtual() : null;
     await cmd("Emulation.setEmulatedMedia", {
       features: [
         { name: "prefers-color-scheme", value: "light" },
@@ -279,6 +299,73 @@ try {
       "verified identity",
     );
     await shot("verified");
+    if (first) {
+      assert.ok(await view("isSecureContext && location.hostname==='localhost'"));
+      assert.equal(
+        await view(
+          `fetch('/api/v1/auth/passkey-list',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)`,
+        ),
+        403,
+      );
+      await click(".passkeys summary");
+      const add = async (label: string) => {
+        await click(".passkeys .add");
+        await enter('[name="nickname"]', label);
+        await enter("#currentPassword", next);
+        await size(320, 650);
+        await click(".passkeys .primary");
+      };
+      const count = (n: number) =>
+        until(
+          `document.querySelectorAll('.passkeys [aria-label^="Remove "]').length===${n}`,
+          "passkey list",
+        );
+      await add("First");
+      await count(1);
+      await add("Duplicate");
+      await element(".passkeys dialog .authError");
+      await click(".passkeys .cancel");
+      await cmd("WebAuthn.removeVirtualAuthenticator", { authenticatorId: first });
+      const second = await virtual();
+      await add("Second");
+      await count(2);
+      await size(768, 1024);
+      await click(".scheme");
+      await size(390, 844);
+      await click(".scheme");
+      await click(".backLink");
+      await click("summary[aria-label='Account menu']");
+      await click(".signOut");
+      await element("#email");
+      await click(".passkeys summary");
+      await cmd("WebAuthn.setAutomaticPresenceSimulation", {
+        authenticatorId: second,
+        enabled: false,
+      });
+      await click(".passkeys .signin");
+      await click(".passkeys .cancel");
+      await element(".passkeys .authError");
+      await cmd("WebAuthn.setAutomaticPresenceSimulation", {
+        authenticatorId: second,
+        enabled: true,
+      });
+      await click(".passkeys .signin");
+      await element(".newMeeting");
+      await settings();
+      await click(".passkeys summary");
+      await count(2);
+      await click('.passkeys [aria-label="Remove Second"]');
+      await enter("#currentPassword", next);
+      await click(".passkeys .primary");
+      await element("#email");
+      await click(".passkeys summary");
+      await click(".passkeys .signin");
+      await element(".passkeys .authError");
+      await sign(next);
+      await settings();
+      await click(".passkeys summary");
+      await count(1);
+    }
     if (external) {
       await click(".providerOptions summary");
       await click(".providerOptions .settingAction");
@@ -426,11 +513,13 @@ try {
       ),
     );
     console.log(
-      external
-        ? "Chrome isolated link, cancellation, Google and GitHub login, unlink, password recovery and deletion passed"
-        : lifecycle
-          ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
-          : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
+      passkeys
+        ? "Chrome virtual CTAP2 passkeys, duplicate, cancellation, discoverable login, removal, stale denial and account lifecycle passed"
+        : external
+          ? "Chrome isolated link, cancellation, Google and GitHub login, unlink, password recovery and deletion passed"
+          : lifecycle
+            ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
+            : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
     );
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)

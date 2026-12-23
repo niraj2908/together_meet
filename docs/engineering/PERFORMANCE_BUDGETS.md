@@ -28,6 +28,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5C-1](../reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) measures 75,262 B entry JavaScript (+293 B) and 87,803 B initial static gzip (+367 B). The disclosure control loads the 2,151 B provider module on demand. No provider SDK, discovery, third-party page load or additional status request on the ordinary collapsed sign-in screen.
 
+[Stage 2.5C-2](../reports/STAGE_02_5C_2_PASSKEYS.md) adds a disclosure and lazy-load boundary. Entry JavaScript is 75,767 B gzip (+505 B), and the same initial static set is 88,310 B (+507 B). The 2,894 B gzip passkey chunk uses native browser APIs and loads only on opening the trial control. Keep capability and credential operations out of the entry script. Static sizes exclude headers and API responses.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

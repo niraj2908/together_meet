@@ -5,6 +5,8 @@ import {
   isAuthResult,
   type RecoveryAction,
   type ExternalAction,
+  type PasskeyAction,
+  trialOrigin,
   type VerificationAction,
   type AuthFailure,
   type AuthResult,
@@ -93,7 +95,8 @@ export async function exchange(
     | SecurityAction
     | VerificationAction
     | RecoveryAction
-    | ExternalAction,
+    | ExternalAction
+    | PasskeyAction,
   signal: AbortSignal,
   csrf?: string,
   payload?: unknown,
@@ -116,6 +119,33 @@ export async function exchange(
   const result: unknown = await response.json();
   if (!result || typeof result !== "object" || response.ok === "error" in result) throw new Error();
   return result;
+}
+const Passkeys = lazy(() =>
+  import("./passkeys.tsx").catch(() => ({
+    default: () => <p role="alert">Passkeys unavailable. Refresh to retry or use your password.</p>,
+  })),
+);
+export function PasskeyOptions(props: import("./passkeys.tsx").Props) {
+  const [open, setOpen] = useState(false);
+  const available = location.origin === trialOrigin;
+  if (!available && props.auth.state === "guest") return null;
+  return (
+    <details
+      className="providerOptions passkeys"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>{props.auth.state === "guest" ? "Passkey sign-in" : "Passkeys"}</summary>
+      {open &&
+        (available ? (
+          <Suspense fallback={<p role="status">Loading passkeys…</p>}>
+            <Passkeys {...props} />
+          </Suspense>
+        ) : (
+          <p>Passkeys are available only in the isolated browser trial. Keep your password safe.</p>
+        ))}
+    </details>
+  );
 }
 const External = lazy(() =>
   import("./external.tsx").catch(() => ({

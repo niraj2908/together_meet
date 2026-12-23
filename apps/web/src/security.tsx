@@ -16,6 +16,7 @@ import {
   PasswordField,
   Feedback,
   ExternalOptions,
+  PasskeyOptions,
 } from "./account-ui.tsx";
 
 type Props = {
@@ -430,6 +431,7 @@ export default function Security({ auth, dark, toggle, leave, providerResult }: 
               </div>
             </section>
             <ExternalOptions auth={auth} manage returned={providerResult} leave={leave} />
+            <PasskeyOptions auth={auth} leave={leave} />
             <section className="passwordLine">
               <div>
                 <h2>Delete account</h2>
@@ -469,7 +471,7 @@ export default function Security({ auth, dark, toggle, leave, providerResult }: 
               {deleting ? (
                 "This cannot be undone. Your meetings end and all devices sign out. Limited records may remain until meeting cleanup and backup expiry."
               ) : changing ? (
-                "This signs you out everywhere and removes linked sign-ins. Sign in again with your new password."
+                "This signs you out everywhere and removes passkeys and linked sign-ins. Sign in again with your new password."
               ) : choice.target ? (
                 <>
                   End the session started {stamp(choice.target.created)}? This browser stays signed

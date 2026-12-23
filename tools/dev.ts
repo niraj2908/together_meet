@@ -13,13 +13,18 @@ const contentTypes = new Map([
   [".svg", "image/svg+xml"],
 ]);
 
-export async function diagnostics(offlineDelivery?: OfflineDelivery, testProviders?: Adapters) {
+export async function diagnostics(
+  offlineDelivery?: OfflineDelivery,
+  testProviders?: Adapters,
+  passkeyTrial?: true,
+) {
   const trial = process.env.TM_DB_TEST;
   if (trial !== undefined && trial !== "isolated") throw new Error("invalid_test_selector");
   // Publish one complete build at a time. Never resolve request paths on disk.
   const app = createApp({
     ...(offlineDelivery ? { offlineDelivery } : {}),
     ...(testProviders ? { testProviders } : {}),
+    ...(passkeyTrial ? { passkeyTrial } : {}),
     environment: trial === "isolated" ? "test" : "dev",
     port: port(process.env.API_PORT, 5173),
   });

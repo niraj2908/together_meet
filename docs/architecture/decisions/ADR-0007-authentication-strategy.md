@@ -54,6 +54,14 @@ Follow the [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.or
 
 Apply [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) and the [OWASP OAuth guidance](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html) for distinct callbacks, browser correlation, one-time state, PKCE S256 and issuer validation. [Google](https://developers.google.com/identity/openid-connect/reference) documents conditional signed authentication time. [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) documents an account picker without equivalent freshness evidence. Allow GitHub sign-in for an existing binding only. Keep GitHub linking closed.
 
+## Stage 2.5C-2 · 2026-12-23
+
+**Framework decision remains proposed.** Use [SimpleWebAuthn server](https://simplewebauthn.dev/docs/packages/server) 14.2.1 behind the current issuer for the isolated trial. It verifies registration and signed assertions, including user verification, RP hash and counters. Keep challenge ownership, session fencing and revocation in PostgreSQL. The existing framework gates still apply. Direct Web Crypto alone would leave protocol verification, CBOR and authenticator data parsing to the project.
+
+Use the browser’s [WebAuthn JSON conversion](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/parseCreationOptionsFromJSON_static) on demand. Fall back to password when unavailable. Reconsider the MIT `@simplewebauthn/browser` 14.2.0 helper for older clients after device testing. The smaller MIT `@passwordless-id/webauthn` 2.5.0 remains a candidate if server footprint becomes material. MIT `fido2-lib` 4.0.2 has a larger unpacked distribution. Neither alternative was qualified against this trial. See [dependency evidence](../../engineering/DEPENDENCY_INVENTORY.md).
+
+Follow [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/) for origin, RP, registration and assertion verification and [FIDO passkey guidance](https://fidoalliance.org/passkeys/) for synced credentials and local verification. The localhost exception is strictly for disposable testing. A credential proves control of a key with local user verification. It supplies no independent mailbox, device ownership or meeting role proof.
+
 ## Selection gates and costs
 
 1. Require the [session tests](../../security/SESSION_SECURITY.md), no unapproved network traffic and no bearer values in stored session rows, logs or device listings. Better Auth documents a token field and token-based revocation. Prove supported digest storage or an equivalent reviewed isolation mechanism, opaque device handles and immediate revocation before adoption. Do not fork cryptography. Reject the integration on failure.

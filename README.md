@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5C-2](docs/reports/STAGE_02_5C_2_PASSKEYS.md) adds passkeys to the [isolated browser trial](docs/engineering/TESTING_STRATEGY.md). A verified synthetic account can add passkeys in **Account security**, sign in without an email or password and remove a lost credential. Keep the password for management and fallback. Ordinary `127.0.0.1` development never prompts for a passkey.
+
 [Stage 2.5C-1](docs/reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) adds **Google and GitHub sign-in** and **Account security → Linked identities**. Providers remain disabled during normal use. The isolated harness exercises both sign-ins with synthetic identities and Google linking with proof of recent authentication. GitHub linking remains unavailable. Password replacement removes linked sign-ins.
 
 [Stage 2.5B](docs/reports/STAGE_02_5B_ACCOUNT_RECOVERY_AND_LIFECYCLE.md) adds **Forgot password** and **Account security → Delete account**. Recovery works only for verified synthetic accounts in isolated tests. Local development sends no email. Unverified signups expire after 24 hours. Deletion requires the current password and ends all sessions. Review the [migration and retention instructions](docs/engineering/DATABASE_DEVELOPMENT.md) before updating an existing database.
