@@ -36,9 +36,22 @@ export function notice(previous: Snapshot | null, next: Snapshot) {
     return `${accepted} approved. ${skipped} still waiting.`;
   }
   if (!previous) return "";
-  if (previous.locked !== next.locked) return next.locked ? "Meeting locked." : "Meeting unlocked.";
-  if (next.role !== previous.role)
+  if (next.role !== previous.role) {
+    if (next.role === "host")
+      return "You’re now the host. You can manage invitations and end the meeting.";
+    if (previous.role === "host")
+      return "Ownership transferred. You’re now a participant and can leave the meeting.";
     return next.role === "coHost" ? "You’re a co-host." : "You’re a participant.";
+  }
+  if (previous.locked !== next.locked) return next.locked ? "Meeting locked." : "Meeting unlocked.";
+  if (next.transfer && next.transfer.id !== previous.transfer?.id)
+    return next.role === "host"
+      ? "Transfer offered. You’re still the host."
+      : "The host has offered you ownership.";
+  if (previous.transfer && !next.transfer)
+    return previous.transfer.until <= next.now
+      ? "Transfer expired. Ownership hasn’t changed."
+      : "Transfer closed. Ownership hasn’t changed.";
   if (next.status === "connected" && previous.status !== "connected")
     return previous.status === "reconnecting" ? "Connection restored." : "You’re in the meeting.";
   if (next.count > previous.count) return "Participant joined.";
@@ -46,6 +59,12 @@ export function notice(previous: Snapshot | null, next: Snapshot) {
   const before = new Set(previous.people.filter((p) => p.state === "waiting").map((p) => p.id));
   const count = next.people.filter((p) => p.state === "waiting" && !before.has(p.id)).length;
   return count === 0 ? "" : count === 1 ? "New request to join." : `${count} new requests to join.`;
+}
+
+export function delayed(previous: Snapshot, next: Snapshot) {
+  return (
+    next.version < previous.version || next.revision < previous.revision || next.now < previous.now
+  );
 }
 
 export function useLive(csrf: string, restore: boolean, expire: () => void, guestEntry: boolean) {
@@ -140,16 +159,20 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
       if (event.kind === "unchanged" && (event.tag !== tag.current || !prev)) throw new Error();
       const data = event.kind === "update" ? event.data : prev;
       if (!data || (room.current && data.room !== room.current)) throw new Error();
-      if (
-        prev &&
-        (data.version < prev.version || data.revision < prev.revision || data.self !== prev.self)
-      ) {
+      if (prev && data.self !== prev.self) {
         close("expired");
         return;
       }
       const next = event.kind === "unchanged" ? { ...data, now: event.now } : data;
+      if (prev && delayed(prev, next)) {
+        tag.current = "";
+        schedule(350);
+        return;
+      }
       const update = notice(prev, next);
-      if (retries.current) setMessage("Connection restored.");
+      if (op === "transfer-cancel") setMessage("Transfer cancelled. You’re still the host.");
+      else if (op === "transfer-decline") setMessage("Transfer declined. You’re still a co-host.");
+      else if (retries.current) setMessage(update || "Connection restored.");
       else if (update) setMessage(update);
       else if (action)
         setMessage(
@@ -201,6 +224,9 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
         revision: String(base.revision),
         version: String(base.version),
         key: crypto.randomUUID(),
+        ...(base.transfer && ["transfer-accept", "transfer-decline", "transfer-cancel"].includes(op)
+          ? { transfer: base.transfer.id }
+          : {}),
         ...(target ? { target: target.id, expected: String(target.revision) } : {}),
       },
       true,

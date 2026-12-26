@@ -144,7 +144,7 @@ export function blocked<T>(
 
 export async function contend<T, U>(
   observer: Database,
-  app: Database,
+  app: Database | [Database, Database],
   first: (c: Connection) => Promise<T>,
   second: (c: Connection) => Promise<U>,
   rollback = false,
@@ -152,7 +152,8 @@ export async function contend<T, U>(
 ) {
   const ready = Promise.withResolvers<number>();
   const release = Promise.withResolvers<void>();
-  const one = app.transaction(async (c) => {
+  const [left, right] = Array.isArray(app) ? app : [app, app];
+  const one = left.transaction(async (c) => {
     const pid = await c.query("SELECT pg_backend_pid() AS pid");
     const result = await first(c);
     ready.resolve(pid.rows[0].pid);
@@ -164,7 +165,7 @@ export async function contend<T, U>(
   const holder = await ready.promise;
   const waiting = Promise.withResolvers<number>();
   const before = performance.now();
-  const two = app.transaction(async (c) => {
+  const two = right.transaction(async (c) => {
     const pid = await c.query("SELECT pg_backend_pid() AS pid");
     waiting.resolve(pid.rows[0].pid);
     return second(c);

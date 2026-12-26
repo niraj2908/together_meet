@@ -30,6 +30,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5C-2](../reports/STAGE_02_5C_2_PASSKEYS.md) adds a disclosure and lazy-load boundary. Entry JavaScript is 75,767 B gzip (+505 B), and the same initial static set is 88,310 B (+507 B). The 2,894 B gzip passkey chunk uses native browser APIs and loads only on opening the trial control. Keep capability and credential operations out of the entry script. Static sizes exclude headers and API responses.
 
+[Stage 2.5D-1](../reports/STAGE_02_5D_1_HOST_TRANSFER.md) measures 75,765 B entry JS (−2 B), 88,319 B initial static (+9 B) and 10,206 B deferred meetings (+807 B), all gzip. The existing meeting chunk carries the new controls, validation and recovery. No new dependency or persistent browser storage.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

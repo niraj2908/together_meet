@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5D-1 · 2026-12-27
+
+[Atomic host transfer](docs/reports/STAGE_02_5D_1_HOST_TRANSFER.md) adds a private offer and explicit acceptance to existing meeting controls. Migration 0014 moves one live owner under lock, rotates room authority and fences old requests. Verified with isolated synthetic accounts. Shared revocation delivery, longer session continuity and production verification remain open.
+
 ## Stage 2.5C-2 · 2026-12-23
 
 [Passkeys](docs/reports/STAGE_02_5C_2_PASSKEYS.md) add discoverable sign-in and authenticated credential management to the isolated localhost trial. Migrations 0012 and 0013 bind ceremonies to the existing issuer and preserve password-only delegation. Production RP ownership, recovery operations, cross-browser and physical authenticator qualification remain open.

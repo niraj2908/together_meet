@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5D-1](docs/reports/STAGE_02_5D_1_HOST_TRANSFER.md) adds **Transfer ownership** beside an eligible co-host in an active, unlocked room. Both members need verified accounts and local password sign-ins less than five minutes old. The recipient can accept or decline. Only acceptance makes the former host a participant who can leave without ending the meeting. Ordinary unverified accounts remain restricted. Use the [isolated trial](docs/engineering/TESTING_STRATEGY.md) to exercise both roles.
+
 [Stage 2.5C-2](docs/reports/STAGE_02_5C_2_PASSKEYS.md) adds passkeys to the [isolated browser trial](docs/engineering/TESTING_STRATEGY.md). A verified synthetic account can add passkeys in **Account security**, sign in without an email or password and remove a lost credential. Keep the password for management and fallback. Ordinary `127.0.0.1` development never prompts for a passkey.
 
 [Stage 2.5C-1](docs/reports/STAGE_02_5C_1_EXTERNAL_AUTHENTICATION.md) adds **Google and GitHub sign-in** and **Account security → Linked identities**. Providers remain disabled during normal use. The isolated harness exercises both sign-ins with synthetic identities and Google linking with proof of recent authentication. GitHub linking remains unavailable. Password replacement removes linked sign-ins.

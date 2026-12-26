@@ -10,6 +10,7 @@ import { status } from "../../tools/cluster.ts";
 import { checkSpace } from "../../tools/resources.ts";
 import { providerFixture } from "../provider-fixture.ts";
 import { Database } from "../../apps/api/src/database/pool.ts";
+import { transferSmoke } from "./transfer.ts";
 
 assert.ok(
   process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
@@ -17,12 +18,14 @@ assert.ok(
 await status("test");
 const external = process.argv.includes("--external") ? providerFixture() : null;
 const passkeys = process.argv.includes("--passkeys");
+const transfer = process.argv.includes("--transfer");
+assert.ok(!transfer || !(passkeys || external));
 const lifecycle = passkeys || !!external || process.argv.includes("--lifecycle");
 const output = resolve(".cache/verification-review");
 checkSpace("browser", [output]);
 mkdirSync(output, { recursive: true, mode: 0o700 });
 assert.equal(realpathSync(output), output);
-const port = passkeys ? 5219 : 5217;
+const port = transfer ? 5221 : passkeys ? 5219 : 5217;
 process.env.API_PORT = String(port);
 const email = `review.${randomUUID()}@example.invalid`;
 const password = randomBytes(24).toString("hex");
@@ -83,6 +86,7 @@ try {
     serial = 0,
     buffer = "";
   type Result = {
+    browserContextId: string;
     authenticatorId: string;
     targetId: string;
     sessionId: string;
@@ -191,7 +195,20 @@ try {
     await click(".meetMenu button");
     await element(".sessionSection");
   }
-  try {
+  async function context() {
+    sessionId = undefined;
+    const { browserContextId } = await cmd("Target.createBrowserContext", {
+      disposeOnDetach: true,
+    });
+    const { targetId } = await cmd("Target.createTarget", { url: "about:blank", browserContextId });
+    const id = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+    sessionId = id;
+    await cmd("Page.navigate", { url: origin });
+    return () => {
+      sessionId = id;
+    };
+  }
+  async function identitySmoke() {
     const { targetId } = await cmd("Target.createTarget", { url: "about:blank" });
     sessionId = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
     const virtual = async () => {
@@ -521,6 +538,10 @@ try {
             ? "Chrome verification, signed-out reset, keyboard deletion and stale login denial passed"
             : "Chrome verification passed, 5 viewports × 2 themes, 5 masked images",
     );
+  }
+  try {
+    if (transfer) await transferSmoke({ context, cmd, view, until, enter, click, size });
+    else await identitySmoke();
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)
       writer.write(`${JSON.stringify({ id: ++serial, method: "Browser.close" })}\0`);

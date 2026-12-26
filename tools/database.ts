@@ -110,6 +110,9 @@ async function main() {
             AND NOT EXISTS (SELECT FROM pg_class WHERE relnamespace='tm'::regnamespace
               AND relkind='r' AND (has_any_column_privilege(oid,'SELECT,INSERT,UPDATE,REFERENCES')
                 OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
+            AND NOT has_function_privilege('tm.transfer_owner(text,bytea,text,integer,integer,uuid,integer,uuid)','EXECUTE')
+            AND NOT has_function_privilege('tm.peer_control(text,bytea,bytea,bytea,bytea,text,integer,integer,uuid,integer,uuid)','EXECUTE')
+            AND NOT has_function_privilege('tm.original_instant(text,bytea,bytea,bytea,text,uuid,integer,bytea,bytea)','EXECUTE')
             AND CASE WHEN current_user='tm_runtime' THEN
             has_function_privilege('tm.command(uuid,uuid,integer,text,uuid,integer,uuid,uuid,bytea)','EXECUTE')
             AND has_function_privilege('tm.session_action(text,bytea,bytea,uuid)','EXECUTE')

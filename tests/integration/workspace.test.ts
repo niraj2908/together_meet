@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { host } from "../../apps/api/src/config.ts";
+import { controlPath } from "../../packages/contracts/src/control.ts";
 import { connection, type Status } from "../../apps/web/src/connection.ts";
 
 const dev = ["--conditions=source", "tools/watch.ts"];
@@ -98,6 +99,17 @@ test("development origin serves the client, rejects a second process and release
     "preview code stays lazy",
   );
   assert.ok(!code.includes("Copy invitation text"), "meetings must load on demand");
+  assert.ok(!code.includes("Accept ownership"), "transfer UI must stay lazy");
+  for (const op of ["transfer-offer", "transfer-cancel", "transfer-accept", "transfer-decline"]) {
+    const response = await fetch(origin + controlPath + op, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { error: "forbidden" });
+  }
   assert.ok(!code.includes("Backend connected"), "diagnostics must load on demand");
   const denied = await fetch(`${origin}/__updates`, {
     headers: { origin: "https://example.org", accept: "text/event-stream" },

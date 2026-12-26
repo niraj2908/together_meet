@@ -20,6 +20,10 @@ export const controls = [
   "offer",
   "accept",
   "demote",
+  "transfer-offer",
+  "transfer-accept",
+  "transfer-decline",
+  "transfer-cancel",
   "lock",
   "unlock",
 ] as const;
@@ -47,6 +51,7 @@ export type Snapshot = {
   deadline: number;
   until: number;
   offer: boolean;
+  transfer?: { id: string; peer: string; until: number };
   locked: boolean;
   present: boolean;
   people: Person[];
@@ -79,6 +84,7 @@ export type ControlBody = {
   version?: string;
   revision?: string;
   target?: string;
+  transfer?: string;
   expected?: string;
   key?: string;
   locator?: string;
@@ -128,7 +134,9 @@ export function controlInput(op: Control, x: unknown): x is ControlBody {
     return exact(x, "room", "tag") && typeof x.tag === "string" && /^[a-f0-9]{64}$/.test(x.tag);
   if (!uuid(x.key) || !version(x.version) || !version(x.revision)) return false;
   const base = ["room", "key", "version", "revision"];
-  return ["admit", "reject", "remove", "offer", "demote"].includes(op)
+  if (op === "transfer-accept" || op === "transfer-decline" || op === "transfer-cancel")
+    return exact(x, ...base, "transfer") && uuid(x.transfer);
+  return ["admit", "reject", "remove", "offer", "demote", "transfer-offer"].includes(op)
     ? exact(x, ...base, "target", "expected") && uuid(x.target) && version(x.expected)
     : exact(x, ...base);
 }
@@ -168,6 +176,7 @@ export function controlResult(x: unknown): x is ControlResult {
       "deadline",
       "until",
       "offer",
+      ...(Object.hasOwn(x, "transfer") ? ["transfer"] : []),
       "locked",
       "present",
       "people",
@@ -198,6 +207,30 @@ export function controlResult(x: unknown): x is ControlResult {
   )
     return false;
   const active = x.people.filter((p) => p.state === "connected" || p.state === "reconnecting");
+  if (Object.hasOwn(x, "transfer")) {
+    const t = x.transfer;
+    if (
+      !record(t) ||
+      !exact(t, "id", "peer", "until") ||
+      !uuid(t.id) ||
+      !uuid(t.peer) ||
+      !positive(t.until) ||
+      t.until <= x.now ||
+      t.until > Math.min(x.until, x.now + 60000) ||
+      x.status !== "connected" ||
+      !x.present ||
+      x.locked ||
+      !(x.role === "host" || x.role === "coHost") ||
+      !active.some((p) => p.id === x.self && p.role === x.role && p.state === "connected") ||
+      !active.some(
+        (p) =>
+          p.id === t.peer &&
+          p.role === (x.role === "host" ? "coHost" : "host") &&
+          p.state === "connected",
+      )
+    )
+      return false;
+  }
   if (x.status !== "connected" && (x.people.length || x.count !== 0)) return false;
   if ((x.role === "guest" || x.role === "participant") && active.length !== x.people.length)
     return false;

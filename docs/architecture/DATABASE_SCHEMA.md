@@ -14,6 +14,8 @@ erDiagram
     PASSWORD_CREDENTIAL ||--o{ EXTERNAL_IDENTITY : "requires fallback"
     EMAIL_IDENTITY o|--o{ EXTERNAL_ATTEMPT : "links only"
     ACCOUNT_SESSION o|--o{ DEVICE : authorizes
+    ROOM ||--o| HOST_TRANSFER : pending
+    ROOM ||--o| CREATION_FENCE : deduplicates
     ROOM ||--|{ MEMBER : contains
     MEMBER ||--o| ROOM : owns
     ROOM ||--o{ INVITE : scopes
@@ -62,7 +64,7 @@ erDiagram
 | `tm.passkey_attempt` | Challenge digest primary key, fixed RP and origin, purpose, issue time and browser digest. Enrollment adds actor and epoch. Login selects a credential reference and generation only at claim. A ticket digest marks consumption. Indexes cover the due sweep and enrollment invalidation. Never restore these tables |
 | `tm.account_session.via_passkey` | [0013](../../apps/api/migrations/0013_passkey_assurance.sql) marks assertion issuance in the same transaction. Mutually exclusive with federation. Rotation retains the marker. Neither satisfies the password freshness check |
 | `tm.password_credential` | One restricted verifier per email identity, keyed by account. Profile, salt and verifier length checks, change timestamp. Deleting the account cascades to the address and credential. No plaintext or meeting references |
-| `tm.room` | Primary key is the serialization point. Generated deadline equals immutable start plus 2,400,000 integer UTC milliseconds. Trigger freezes owner and start, rejects a decreasing observation or a new state after termination. Lock is independent. A deferred composite key requires the matching host and role by commit |
+| `tm.room` | Primary key is the serialization point. Generated deadline equals immutable start plus 2,400,000 integer UTC milliseconds. The trigger freezes start, gates owner changes on a matching live transfer and rejects a decreasing observation or a new state after termination. Lock is independent. A deferred composite key requires the matching host and role by commit |
 | `tm.member` | One row per room and person combines the current membership, participant and one optional seat. Unique room and non-null account prevents duplicate registered subjects. Guests and anonymous hosts lack accounts. A partial unique index permits only one host of either kind per room. A role-bearing key supports the owner FK. Room-leading keys serve the small occupancy scan. Waiting rows require separate queue limits before public use |
 | `tm.device` | Synthetic room-bound session, expiry, revision and pairing flag. Composite keys enforce member ownership and primary device binding, including the initial circular insert. The issuer references an existing room device. Epoch and authority checks run under locks. Pairing demonstrates eligibility only |
 | `tm.invite` | Primary key for a room-local approval reference. Additional composite key prevents substituting another person's invite. The reference carries no public capability. Revocation cancels dependent unconnected seats. An established connection requires explicit removal or session revocation |
@@ -81,6 +83,8 @@ Checks tie holds to states, issuer, ticket and expiry. [The protocol](TRANSACTIO
 - `tm.lookup_failure` holds only a session UUID or guest browser pseudonym and database time for one bounded local network bucket. A join or maintenance evicts old samples. No room contents or client metadata enter these tables.
 
 Control extends `tm.member` with a public UUID alias, original queue limit, last control contact, explicit absence, offer deadline and exit reason. Guest-only fields store a normalized label, grant and browser digests, start time, idempotency key and input digest. One live guest per browser anchor, one receipt per anchor/key and indexed device sessions support bounded recovery. Terminal transitions clear the label and replace the input digest. Keep the binding for terminal responses and removal denial until room purge. Use `pnpm db:clean-meetings dev` for bounded closure and deletion of eligible rooms after 12 hours from creation. Avoid legacy member retirement on public rooms.
+
+[0014](../../apps/api/migrations/0014_host_transfer.sql) adds two room-keyed rows with cascading deletion. `tm.host_transfer` holds one random offer ID, request key, version, two scoped authority snapshots and a deadline. Room observation retires elapsed offers. The [handoff](TRANSACTION_PROTOCOL.md) moves `creator` with the live quota and preserves the original creator digest and retry key once in `tm.creation_fence`. Its unique pair rejects a late duplicate create even after several handoffs. Neither record grants login or survives the room purge.
 
 ## Data lifetime
 

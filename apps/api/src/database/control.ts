@@ -45,7 +45,7 @@ export async function executeControl(
         input.room ?? null,
         input.version ?? null,
         input.revision ?? null,
-        input.target ?? null,
+        input.target ?? input.transfer ?? null,
         input.expected ?? null,
         input.key ?? null,
       ]);

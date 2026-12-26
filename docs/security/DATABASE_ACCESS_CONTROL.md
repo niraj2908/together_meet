@@ -24,6 +24,8 @@ The [internal issuer](../../apps/api/migrations/0004_sessions.sql) stays private
 
 [0012](../../apps/api/migrations/0012_passkeys.sql) and [0013](../../apps/api/migrations/0013_passkey_assurance.sql) bring the issuer to 20 entry points. The runtime retains five. Only the issuer can claim and finish ceremonies. Its verifier must check signed proofs before finalization. The database validates browser, time, credential and session authority but cannot independently attest to a browser signature. `tm.finish_assertion` stays internal, so the issuer cannot bypass marking the session. Maintenance alone runs `tm.clean_passkeys`. Preserve account-first lock ordering on finalization. Claim holds only the attempt lock and reads a snapshot before commit.
 
+[0014](../../apps/api/migrations/0014_host_transfer.sql) keeps the same five runtime and twenty issuer grants. Only runtime can enter `tm.control` and `tm.instant`. The renamed implementations, transfer helpers and both tables stay private. [Verification](../../tools/database.ts) checks for accidental direct grants. Use the [two-account lock order](../architecture/TRANSACTION_PROTOCOL.md) for every ownership change.
+
 ## Pool and incident handling
 
 One runtime pool per process with four clients and a separate password issuer pool with two. Maintenance pools allow two each. The local cluster allows 16 connections including operator and reserved headroom. Acquire and lock limits are 2 seconds each, idle pool, statement and idle-in-transaction limits 5 seconds each, whole transaction 12 seconds. Size for two competing clients and observation, then measure before adding replicas. Never perform remote I/O while holding a client.

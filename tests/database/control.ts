@@ -18,19 +18,19 @@ import { issueSession, SessionHandle } from "../../apps/api/src/database/session
 import { sql, contend } from "./fixtures.ts";
 
 const key = () => ({ key: randomUUID() });
-const mutation = (s: Snapshot, target?: Person) => ({
+export const mutation = (s: Snapshot, target?: Person) => ({
   ...key(),
   room: s.room,
   version: String(s.version),
   revision: String(s.revision),
   ...(target ? { target: target.id, expected: String(target.revision) } : {}),
 });
-function snapshot(x: ControlResult) {
+export function snapshot(x: ControlResult) {
   if (!("kind" in x && x.kind === "snapshot"))
     throw new Error(`unexpected ${"error" in x ? x.error : x.kind}`);
   return x;
 }
-function person(s: Snapshot, id: string) {
+export function person(s: Snapshot, id: string) {
   const p = s.people.find((row) => row.id === id);
   assert.ok(p);
   return p;

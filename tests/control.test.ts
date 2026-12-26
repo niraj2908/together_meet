@@ -1,4 +1,6 @@
 import { Updates, eventFor } from "../apps/api/src/updates.ts";
+import { delayed, notice } from "../apps/web/src/live.ts";
+import type { Snapshot } from "../packages/contracts/src/control.ts";
 import { controlEvent } from "../packages/contracts/src/index.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -80,4 +82,85 @@ test("unchanged projections ignore heartbeat time and missing notifications reco
   const later = eventFor({ ...state, revision: 2, status: "approved" }, event.tag);
   assert.ok("kind" in later && later.kind === "update" && later.tag !== event.tag);
   assert.ok(!controlEvent({ ...event, data: { ...state, people: [{ name: "hidden" }] } }));
+});
+
+test("ownership commands bind a single target revision or an exact offer, never caller authority", () => {
+  const base = { room: "R".repeat(32), key: randomUUID(), version: "2", revision: "4" };
+  const offer = { ...base, target: randomUUID(), expected: "3" };
+  const response = { ...base, transfer: randomUUID() };
+  assert.ok(controlInput("transfer-offer", offer));
+  assert.ok(!controlInput("transfer-offer", { ...response }));
+  assert.ok(!controlInput("transfer-offer", { ...offer, expected: "0" }));
+  for (const op of ["transfer-accept", "transfer-decline", "transfer-cancel"] as const) {
+    assert.ok(controlInput(op, response));
+    for (const invalid of [
+      base,
+      offer,
+      { ...response, transfer: "invalid" },
+      { ...response, role: "host" },
+      { ...response, ...offer },
+    ])
+      assert.ok(!controlInput(op, invalid));
+  }
+  assert.ok(!controlInput("accept", response));
+});
+
+test("private transfer projections expire, invalidate watches and reject delayed owner state", () => {
+  const self = randomUUID(),
+    peer = randomUUID();
+  const state: Snapshot = {
+    kind: "snapshot",
+    room: "R".repeat(32),
+    version: 2,
+    revision: 3,
+    self,
+    role: "host",
+    status: "connected",
+    now: 100,
+    deadline: 100000,
+    until: 90000,
+    locked: false,
+    offer: false,
+    present: true,
+    count: 2,
+    codeUntil: null,
+    outcome: "ok",
+    people: [
+      { id: self, role: "host", revision: 3, name: null, state: "connected", eligible: false },
+      { id: peer, role: "coHost", revision: 2, name: null, state: "connected", eligible: true },
+    ],
+  };
+  const transfer = { id: randomUUID(), peer, until: 60100 };
+  const pending = { ...state, transfer };
+  assert.ok(controlResult(pending));
+  assert.ok(
+    controlResult({
+      ...pending,
+      self: peer,
+      role: "coHost",
+      transfer: { ...transfer, peer: self },
+    }),
+  );
+  for (const patch of [
+    { locked: true },
+    { role: "participant" },
+    { present: false },
+    { now: 60100 },
+    { until: 60000 },
+    { transfer: { ...transfer, peer: self } },
+    { transfer: { ...transfer, account: randomUUID() } },
+    { transfer: { ...transfer, until: 60101 } },
+  ])
+    assert.ok(!controlResult({ ...pending, ...patch }));
+  const e = eventFor(pending);
+  assert.ok("kind" in e && e.kind === "update");
+  const expired = { ...state, now: transfer.until };
+  const event = eventFor(expired, e.tag);
+  assert.ok("kind" in event && event.kind === "update");
+  assert.match(notice(pending, expired), /expired/);
+  const updated: Snapshot = { ...state, version: 3, revision: 4, role: "participant", now: 300 };
+  assert.match(notice(pending, updated), /participant/);
+  assert.match(notice(updated, { ...state, version: 4, revision: 5 }), /now the host/);
+  assert.ok(delayed(updated, pending) && delayed(expired, pending));
+  assert.ok(!delayed(updated, updated));
 });

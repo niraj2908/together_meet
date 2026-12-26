@@ -44,12 +44,14 @@ Every feature still ships with usable responsive controls, keyboard access, clea
 
 [Stage 2.5C-2](../reports/STAGE_02_5C_2_PASSKEYS.md) proves the isolated localhost ceremony with Chrome virtual authenticators. I1 still needs a dedicated HTTPS origin and RP, physical and synced passkey tests across platforms, incident and lost-key procedures, recovery and deletion drills with current independent revocation records, abuse monitoring and accessibility review. Keep organization and federation gates open.
 
+[Stage 2.5D-1](../reports/STAGE_02_5D_1_HOST_TRANSFER.md) covers atomic handoff on a single PostgreSQL primary with local password proof. R1/R2 still require failure recovery across processes, a safe in-room freshness flow beyond five minutes, independent media cutoff and all cross-room gates below.
+
 These work packages prioritize existing requirements. None authorizes infrastructure or the next implementation.
 
 | Priority | Scope | Exit evidence required |
 | --- | --- | --- |
 | P0 · I1 | Verify mailbox control, recovery, reauthentication, device and global invalidation, deletion and abuse limits. Resolve [authentication strategy](../architecture/decisions/ADR-0007-authentication-strategy.md). | Deny unverified ownership, stale recovery, cross-account linking, restored grants and role escalation. Prove retention, backup suppression and a viable zero-spend delivery boundary. |
-| P0 · R1/R2 | Harden instant admission for production, shared quotas and revocation delivery, ownership transfer, idle continuity, child-room and breakout isolation. Preserve anonymous restrictions. | Race transfer, lock, removal, seat 100, restart, clock regression and moves. One root seat, no dual authority, verified cleanup and zero unauthorized delivery. Demonstrate an explicitly renewed 40-minute control session. |
+| P0 · R1/R2 | Harden instant admission for production, shared quotas and revocation delivery, handoff across process failures, idle continuity, child-room and breakout isolation. Preserve anonymous restrictions. | Race transfer, lock, removal, seat 100, restart, clock regression and moves. One root seat, no dual authority, verified cleanup and zero unauthorized delivery. Demonstrate an explicitly renewed 40-minute control session. |
 | P1 · R1 | Scheduling, time zones, cancellation, templates, QR and targeted invitations, scope, rotation and expiry. | Preview never consumes a use. Test daylight changes, forwarded targeted links, concurrent redemption and cancellation. No secrets in templates, logs or external QR services. |
 | P1 · I1 | Google, GitHub, passkeys, explicit linking, organization lifecycle and tenant roles. | Verify consent, provider callbacks, lost-device handling, org removal and malicious tenant boundaries. No inherited private content. |
 | Exit | All R1, R2 and I1 matrix rows, accessibility, recovery and privacy. | Reconcile every denial path, remaining dependency and cost veto with the maintainer. Unavailable infrastructure leaves a blocked gate. No silent scope reduction. |

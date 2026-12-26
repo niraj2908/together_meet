@@ -88,7 +88,9 @@ function Decision({
         </button>
         <button
           type="button"
-          data-danger={["leave", "reject", "remove", "demote"].includes(choice.op)}
+          data-danger={["leave", "reject", "remove", "demote", "transfer-offer"].includes(
+            choice.op,
+          )}
           className="primary"
           onClick={confirm}
         >
@@ -120,6 +122,23 @@ export function Participants({ data, busy, command, children, message, feedback 
   const waiting = entrants.filter((p) => p.state === "waiting");
   const joined = data.people.filter((p) => p.state === "connected" || p.state === "reconnecting");
   const canAdmit = moderator && data.present && !data.locked;
+  const transfer = data.transfer;
+  const peer = transfer && joined.find((p) => p.id === transfer.peer);
+  const currentChoice =
+    choice &&
+    choice.source.version === data.version &&
+    choice.source.revision === data.revision &&
+    choice.source.transfer?.id === transfer?.id &&
+    (!choice.target ||
+      data.people.some(
+        (p) =>
+          p.id === choice.target?.id &&
+          p.revision === choice.target.revision &&
+          p.eligible === choice.target.eligible,
+      ));
+  useEffect(() => {
+    if (!currentChoice) setChoice(null);
+  }, [currentChoice]);
   const ask = (op: Control, title: string, description: string, target?: Person) =>
     setChoice({ op, title, description, source: data, ...(target ? { target } : {}) });
   const soon = data.deadline - data.now <= 300000;
@@ -189,7 +208,7 @@ export function Participants({ data, busy, command, children, message, feedback 
                 Reject
               </button>
             )}
-            {p.eligible && data.role === "host" && (
+            {p.eligible && p.role === "participant" && data.role === "host" && (
               <button
                 type="button"
                 disabled={busy}
@@ -203,6 +222,22 @@ export function Participants({ data, busy, command, children, message, feedback 
                 }
               >
                 Invite co-host
+              </button>
+            )}
+            {p.role === "coHost" && p.eligible && data.role === "host" && !transfer && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  ask(
+                    "transfer-offer",
+                    "Transfer ownership",
+                    "If they accept, they can manage invitations and end this meeting. You’ll become a participant. Your pending approvals will be cleared. The current invitation stays valid.",
+                    p,
+                  )
+                }
+              >
+                Transfer ownership
               </button>
             )}
             {p.role === "coHost" && data.role === "host" && (
@@ -302,6 +337,58 @@ export function Participants({ data, busy, command, children, message, feedback 
         {stay && data.until - data.now < 120000 && "Access expires soon. Confirm to stay."}
       </div>
       {feedback}
+      {transfer && peer && (
+        <section aria-labelledby="ownership-title" className="queue">
+          <h2 id="ownership-title">{owner ? "Awaiting acceptance" : "Become the host?"}</h2>
+          <p>
+            {owner ? (
+              <>
+                You’re still the host until <bdi>{label(peer)}</bdi> accepts.{" "}
+              </>
+            ) : (
+              "The host wants you to take over this meeting. "
+            )}
+            <Remaining caption="Offer expires" until={transfer.until} now={data.now} />.
+          </p>
+          <div className="roomButtons">
+            {owner ? (
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={() => command("transfer-cancel", undefined, data)}
+              >
+                Cancel transfer
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    ask(
+                      "transfer-accept",
+                      "Accept ownership",
+                      "You’ll manage invitations and decide when to end the meeting. The current host becomes a participant. The meeting deadline and current invitation stay the same.",
+                    )
+                  }
+                >
+                  Accept ownership
+                </button>
+                <button
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => command("transfer-decline", undefined, data)}
+                >
+                  Decline transfer
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
       <div className="roomColumns">
         <div className="lists">
           {moderator && (
@@ -393,7 +480,7 @@ export function Participants({ data, busy, command, children, message, feedback 
           {children}
         </aside>
       </div>
-      {choice && !busy && (
+      {choice && currentChoice && !busy && (
         <Decision
           choice={choice}
           cancel={() => setChoice(null)}

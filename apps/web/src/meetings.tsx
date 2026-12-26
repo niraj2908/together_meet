@@ -278,6 +278,15 @@ export default function Meetings({
   const sharing = host?.codeUntil != null;
   const pending = busy !== null || signingOut || live.working;
   const opened = !!view;
+  const attendee = opened && !host;
+  useEffect(() => {
+    if (attendee) {
+      setInvite(null);
+      setDialog(null);
+      setOffline(false);
+      last.current = null;
+    }
+  }, [attendee]);
   useEffect(() => {
     inRoom(opened);
     return () => inRoom(false);

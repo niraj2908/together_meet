@@ -394,10 +394,14 @@
 .liveRoom .stop {
   color: var(--danger);
 }
+.roomButtons .primary,
 .rowTools .admit {
   background: var(--ocean);
   color: var(--on-action);
   border-color: transparent;
+}
+.queue > .roomButtons {
+  margin-top: 1rem;
 }
 .liveRoom :is(.outline, .rowTools button):hover {
   border-color: currentColor;
