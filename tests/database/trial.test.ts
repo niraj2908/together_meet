@@ -24,6 +24,7 @@ import { sessionTests } from "./sessions.ts";
 import { authenticationTests, offlineAuth } from "./auth.ts";
 import { control } from "../../apps/api/src/database/control.ts";
 import { controlTests } from "./control.ts";
+import { breakoutTests } from "./breakouts.ts";
 import { instantTests } from "./instant.ts";
 import { lifecycleTests, restoreCases } from "./lifecycle.ts";
 import { externalTests } from "./external.ts";
@@ -695,7 +696,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
       }
       assert.equal((await meetingCommand(runtime, cmd)).code, "denied");
       for (const row of await read(
-        "SELECT (SELECT count(*) FROM tm.member)+(SELECT count(*) FROM tm.device)+(SELECT count(*) FROM tm.room) AS live",
+        "SELECT (SELECT count(*) FROM tm.member)+(SELECT count(*) FROM tm.device)+(SELECT count(*) FROM tm.room)+(SELECT count(*) FROM tm.breakout) AS live",
       ))
         assert.equal(Number(row.live), 0);
       t.diagnostic(
@@ -715,4 +716,14 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   await externalTests(t);
   await passkeyTests(t);
   await transferTests(t);
+  // Run after recovery. The earlier quota fixtures exhaust the anonymous
+  // creator budget and the restore drill verifies an exact credential set.
+  const supervisor = new Database("test", "operator");
+  const runtime = new Database("test");
+  try {
+    await breakoutTests(t, supervisor, runtime);
+    assert.equal(supervisor.busy + runtime.busy, 0);
+  } finally {
+    await Promise.all([supervisor.close(), runtime.close()]);
+  }
 });

@@ -86,6 +86,12 @@ Control extends `tm.member` with a public UUID alias, original queue limit, last
 
 [0014](../../apps/api/migrations/0014_host_transfer.sql) adds two room-keyed rows with cascading deletion. `tm.host_transfer` holds one random offer ID, request key, version, two scoped authority snapshots and a deadline. Room observation retires elapsed offers. The [handoff](TRANSACTION_PROTOCOL.md) moves `creator` with the live quota and preserves the original creator digest and retry key once in `tm.creation_fence`. Its unique pair rejects a late duplicate create even after several handoffs. Neither record grants login or survives the room purge.
 
+## Breakout membership
+
+[0015](../../apps/api/migrations/0015_breakouts.sql) stores only live children in `tm.breakout`. A root-scoped random UUID, unique slot 1–20 and unique normalized title identify each room. The composite foreign key from `tm.member(room,breakout)` prevents cross-meeting assignment. One nullable reference and `inside` encode main, pending or entered on the existing seat. Only connected or reconnecting guests and ordinary members can hold a reference. No separate admission, child clock or attendance log exists.
+
+The partial assignment index supports group updates and cleanup. Moving or renaming advances membership revisions. State transitions clear invalid assignments. Closing detaches members in one update before deleting child rows. The foreign key also clears references on child deletion. Root closure and expiry retire groups under the parent lock, with the existing maintenance pass covering idle rooms. See [transition rules](MEETING_LIFECYCLE.md).
+
 ## Data lifetime
 
 Follow the [data register](../security/DATA_CLASSIFICATION.md). Accounts, email addresses and password verifiers are sensitive durable data. Session digests, management references, pseudonymous attendance and room key history are sensitive live state. `tm.sweep` releases expired seats. Touching the room observation also retires stale waiting requests. The migration owner can call `tm.retire` with a bound room UUID to sweep and physically remove terminal non-host members, dependent devices and unused invite references. Rollback restores them together. Never regenerate a removed person's binding from an old request.

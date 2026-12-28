@@ -13,7 +13,7 @@ type Browser = {
 };
 
 // Only invoked through the isolated-trial guard in verification.ts.
-export async function transferSmoke({ context, cmd, view, until, enter, click, size }: Browser) {
+export function meetingBrowser({ context, cmd, view, until, enter, click, size }: Browser) {
   const admin = new Database("test", "operator"),
     issuer = new Database("test", "issuer");
   const signin = async () => {
@@ -54,6 +54,41 @@ export async function transferSmoke({ context, cmd, view, until, enter, click, s
       !document.querySelector(".liveRoom")?.textContent.includes("@example.invalid")`),
     );
   };
+  return {
+    context,
+    cmd,
+    view,
+    until,
+    enter,
+    click,
+    size,
+    signin,
+    button,
+    ready,
+    press,
+    confirm,
+    key,
+    privatePage,
+    close: () => Promise.all([admin.close(), issuer.close()]),
+  };
+}
+export async function transferSmoke(browser: Browser) {
+  const {
+    signin,
+    cmd,
+    view,
+    until,
+    enter,
+    click,
+    size,
+    button,
+    ready,
+    press,
+    confirm,
+    key,
+    privatePage,
+    close,
+  } = meetingBrowser(browser);
   try {
     const host = await signin(),
       peer = await signin();
@@ -155,6 +190,6 @@ export async function transferSmoke({ context, cmd, view, until, enter, click, s
       "Chrome transfer passed: two contexts, co-host, decline, cancel, reconnect, reload, keyboard, 320/390/768/1280/1440, former host leave, lock and end",
     );
   } finally {
-    await Promise.all([admin.close(), issuer.close()]);
+    await close();
   }
 }

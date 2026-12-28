@@ -29,6 +29,9 @@ Stage 2.0 design. Default deny. The [backend policy](../../apps/api/src/domain/m
 | Transfer host ownership | Registered host | Dual proof and atomic reassignment to accepting co-host |
 | Lock or unlock meeting | Moderator | Serialize with admission. Unlock requires present owner |
 | End meeting | Either host | Explicit confirmation. System deadlines independently enforced |
+| Create, rename, distribute, assign, recall or close breakouts | Current verified registered host only | Parent active, authorized, present and no pending handoff. While locked only recall or closure is available. Restricted owners cannot create groups |
+| Enter or return | Connected ordinary participant or guest acting on self | Current assignment and matching revisions. No guest delegation, admission, content permission or new seat through a group |
+| Read breakout state | Owner overview or attendee's own scope | Owner sees the management roster. Pending assignees see only self and destination. Entered attendees see their group. Co-hosts stay in main, can moderate its roster and waiting room, and cannot remove hidden group members |
 | Publish camera | Member | Own device, local gesture and permission, mode and track grant |
 | Publish microphone | Member | Same checks, own microphone only. Moderator can stop publication or request unmute |
 | Share screen | Member | Own display picker, explicit audio choice and share grant. No OS input permission |

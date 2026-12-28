@@ -11,6 +11,7 @@ import { checkSpace } from "../../tools/resources.ts";
 import { providerFixture } from "../provider-fixture.ts";
 import { Database } from "../../apps/api/src/database/pool.ts";
 import { transferSmoke } from "./transfer.ts";
+import { breakoutSmoke } from "./breakouts.ts";
 
 assert.ok(
   process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
@@ -19,13 +20,14 @@ await status("test");
 const external = process.argv.includes("--external") ? providerFixture() : null;
 const passkeys = process.argv.includes("--passkeys");
 const transfer = process.argv.includes("--transfer");
-assert.ok(!transfer || !(passkeys || external));
+const breakouts = process.argv.includes("--breakouts");
+assert.ok(!(transfer || breakouts) || !(passkeys || external || (transfer && breakouts)));
 const lifecycle = passkeys || !!external || process.argv.includes("--lifecycle");
 const output = resolve(".cache/verification-review");
 checkSpace("browser", [output]);
 mkdirSync(output, { recursive: true, mode: 0o700 });
 assert.equal(realpathSync(output), output);
-const port = transfer ? 5221 : passkeys ? 5219 : 5217;
+const port = breakouts ? 5223 : transfer ? 5221 : passkeys ? 5219 : 5217;
 process.env.API_PORT = String(port);
 const email = `review.${randomUUID()}@example.invalid`;
 const password = randomBytes(24).toString("hex");
@@ -540,7 +542,8 @@ try {
     );
   }
   try {
-    if (transfer) await transferSmoke({ context, cmd, view, until, enter, click, size });
+    if (breakouts) await breakoutSmoke({ context, cmd, view, until, enter, click, size });
+    else if (transfer) await transferSmoke({ context, cmd, view, until, enter, click, size });
     else await identitySmoke();
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)

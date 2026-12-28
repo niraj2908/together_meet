@@ -5,7 +5,83 @@ import { controlEvent } from "../packages/contracts/src/index.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { guestName, controlInput, controlResult } from "../packages/contracts/src/control.ts";
+import {
+  guestName,
+  groupName,
+  controlInput,
+  controlResult,
+} from "../packages/contracts/src/control.ts";
+
+test("breakout commands bind exact room, operation, membership and target fields", () => {
+  const base = { room: "A".repeat(32), key: randomUUID(), version: "1", revision: "3" };
+  const group = randomUUID(),
+    target = randomUUID();
+  const move = { ...base, target, group, expected: "4" };
+  assert.ok(controlInput("group-assign", move));
+  for (const bad of [
+    { ...move, role: "host" },
+    { ...move, group: "main" },
+    { ...move, expected: 4 },
+    { ...move, expected: "0" },
+    base,
+  ])
+    assert.ok(!controlInput("group-assign", bad));
+  for (const op of ["group-enter", "group-return", "group-close"] as const) {
+    assert.ok(controlInput(op, { ...base, group }));
+    assert.ok(!controlInput(op, move));
+    assert.ok(!controlInput(op, base));
+  }
+  assert.equal(groupName("  कक्षा  १ "), "कक्षा १");
+  assert.ok(controlInput("group-rename", { ...base, group, name: "A".repeat(32) }));
+  for (const name of ["", "\u202eone", "a".repeat(33), "\nA", null])
+    assert.ok(!controlInput("group-create", { ...base, name }));
+  assert.ok(!controlInput("group-close-all", { ...base, group }));
+});
+
+test("private placement rejects roster leaks and an older watch cannot restore the old scope", () => {
+  const self = randomUUID(),
+    group = randomUUID();
+  const p = {
+    id: self,
+    revision: 2,
+    name: "A",
+    state: "connected",
+    role: "guest",
+    eligible: false,
+  } as const;
+  const s: Snapshot = {
+    kind: "snapshot",
+    room: "Q".repeat(32),
+    version: 3,
+    revision: 2,
+    self,
+    role: "guest",
+    status: "connected",
+    now: 1,
+    deadline: 100,
+    until: 90,
+    offer: false,
+    present: true,
+    locked: false,
+    count: 1,
+    codeUntil: null,
+    people: [p],
+    outcome: "ok",
+  };
+  const next = { ...s, revision: 3, placement: { id: group, name: "Panel", inside: false } };
+  assert.ok(controlResult(next));
+  assert.ok(delayed(next, s));
+  assert.match(notice(s, next), /assignment/);
+  assert.ok(!controlResult({ ...s, groups: [] }));
+  assert.ok(!controlResult({ ...s, people: [{ ...p, group, inside: true }] }));
+  assert.ok(!controlResult({ ...next, count: 2, people: [p, { ...p, id: randomUUID() }] }));
+  assert.ok(
+    !controlResult({
+      ...next,
+      placement: { ...next.placement, inside: true, account: randomUUID() },
+    }),
+  );
+});
 test("guest names normalize space and Unicode without allowing hidden direction or control characters", () => {
   assert.equal(guestName("  सीमा   from  पुणे "), "सीमा from पुणे");
   assert.equal(guestName("cafe\u0301"), "café");

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Control, Person, Snapshot } from "@together/contracts";
 import { Icon } from "./account-ui.tsx";
+import { Assignment, Breakouts, type RoomCommand } from "./breakouts.tsx";
 
 export const time = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -41,6 +42,7 @@ type Choice = {
   title: string;
   description: string;
   target?: Person;
+  group?: string;
   source: Snapshot;
 };
 function Decision({
@@ -88,9 +90,15 @@ function Decision({
         </button>
         <button
           type="button"
-          data-danger={["leave", "reject", "remove", "demote", "transfer-offer"].includes(
-            choice.op,
-          )}
+          data-danger={[
+            "leave",
+            "reject",
+            "remove",
+            "demote",
+            "transfer-offer",
+            "group-close",
+            "group-close-all",
+          ].includes(choice.op)}
           className="primary"
           onClick={confirm}
         >
@@ -103,7 +111,7 @@ function Decision({
 type Props = {
   data: Snapshot;
   busy: boolean;
-  command: (op: Control, target?: Person, base?: Snapshot) => void;
+  command: RoomCommand;
   children: ReactNode;
   feedback: ReactNode;
   message: string;
@@ -148,7 +156,15 @@ export function Participants({ data, busy, command, children, message, feedback 
     const self = data.self === p.id;
     const inQueue = p.state !== "connected" && p.state !== "reconnecting";
     return (
-      <li key={p.id} className="person">
+      <li
+        key={p.id}
+        className="person"
+        data-assignable={
+          !!data.groups?.length &&
+          (p.role === "participant" || p.role === "guest") &&
+          p.state === "connected"
+        }
+      >
         <span className="avatar" data-guest={p.role === "guest"} aria-hidden="true">
           <Icon
             name={
@@ -178,9 +194,27 @@ export function Participants({ data, busy, command, children, message, feedback 
                   ? " · Connecting"
                   : ""}
           </p>
+          {p.group && (
+            <p>
+              {p.inside ? "In" : "Assigned to"}{" "}
+              <bdi>{data.groups?.find((g) => g.id === p.group)?.name}</bdi>
+            </p>
+          )}
         </div>
         {moderator && !self && (
           <div className="rowTools">
+            {!!data.groups?.length &&
+              p.state === "connected" &&
+              (p.role === "participant" || p.role === "guest") && (
+                <Assignment
+                  key={p.revision}
+                  data={data}
+                  person={p}
+                  label={label(p)}
+                  command={command}
+                  busy={busy || !!transfer || !data.present}
+                />
+              )}
             {p.state === "waiting" && canAdmit && (
               <button
                 type="button"
@@ -391,6 +425,14 @@ export function Participants({ data, busy, command, children, message, feedback 
       )}
       <div className="roomColumns">
         <div className="lists">
+          <Breakouts
+            data={data}
+            busy={busy}
+            command={command}
+            confirm={(op, title, description, group) =>
+              setChoice({ op, title, description, source: data, ...(group ? { group } : {}) })
+            }
+          />
           {moderator && (
             <section aria-labelledby="waiting-heading" className="queue">
               <div className="roomTitle">
@@ -424,7 +466,14 @@ export function Participants({ data, busy, command, children, message, feedback 
           <section aria-labelledby="participants-heading">
             <div className="roomTitle">
               <h2 id="participants-heading">
-                Participants <span>{data.count}</span>
+                {data.placement
+                  ? data.placement.inside
+                    ? "In this breakout"
+                    : "Awaiting entry"
+                  : data.groups?.length
+                    ? "All participants"
+                    : "Participants"}{" "}
+                <span>{data.count}</span>
               </h2>
             </div>
             <ul>{joined.map(render)}</ul>
@@ -486,7 +535,12 @@ export function Participants({ data, busy, command, children, message, feedback 
           cancel={() => setChoice(null)}
           confirm={() => {
             setChoice(null);
-            command(choice.op, choice.target, choice.source);
+            command(
+              choice.op,
+              choice.target,
+              choice.source,
+              choice.group ? { group: choice.group } : undefined,
+            );
           }}
         />
       )}

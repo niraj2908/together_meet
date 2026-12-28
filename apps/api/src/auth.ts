@@ -106,7 +106,7 @@ export function budget(individual = 8, total = 40) {
   };
 }
 
-// Control and passkey mutations allow up to six flat strings. Count lexical strings
+// Group assignment needs seven flat strings, other controls at most six. Count lexical strings
 // before accepting parsed values so escaped duplicate keys cannot disappear.
 function parse(body: Buffer, maximum: number): unknown {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
@@ -269,14 +269,16 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
             null,
             parse(
               body,
-              _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
-                ? 6
-                : _req.routeOptions.url === `${prefix}/email-confirm` ||
-                    _req.routeOptions.url === `${prefix}/reset-password` ||
-                    _req.routeOptions.url === `${prefix}/external-link` ||
-                    _req.routeOptions.url === `${prefix}/external-unlink`
-                  ? 3
-                  : 2,
+              _req.routeOptions.url === `${controlPath}group-assign`
+                ? 7
+                : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
+                  ? 6
+                  : _req.routeOptions.url === `${prefix}/email-confirm` ||
+                      _req.routeOptions.url === `${prefix}/reset-password` ||
+                      _req.routeOptions.url === `${prefix}/external-link` ||
+                      _req.routeOptions.url === `${prefix}/external-unlink`
+                    ? 3
+                    : 2,
             ),
           );
         } catch {

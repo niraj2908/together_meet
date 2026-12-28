@@ -24,6 +24,15 @@ export const controls = [
   "transfer-accept",
   "transfer-decline",
   "transfer-cancel",
+  "group-create",
+  "group-rename",
+  "group-assign",
+  "group-recall",
+  "group-distribute",
+  "group-enter",
+  "group-return",
+  "group-close",
+  "group-close-all",
   "lock",
   "unlock",
 ] as const;
@@ -31,7 +40,10 @@ export type Control = (typeof controls)[number];
 const roles = ["host", "anonymousHost", "coHost", "participant", "guest"] as const;
 const phases = ["waiting", "approved", "admitted", "connected", "reconnecting"] as const;
 export type Role = (typeof roles)[number];
+export type Group = { id: string; name: string };
 export type Person = {
+  group?: string;
+  inside?: boolean;
   id: string;
   revision: number;
   role: Role;
@@ -52,6 +64,8 @@ export type Snapshot = {
   until: number;
   offer: boolean;
   transfer?: { id: string; peer: string; until: number };
+  groups?: Group[];
+  placement?: Group & { inside: boolean };
   locked: boolean;
   present: boolean;
   people: Person[];
@@ -85,6 +99,7 @@ export type ControlBody = {
   revision?: string;
   target?: string;
   transfer?: string;
+  group?: string;
   expected?: string;
   key?: string;
   locator?: string;
@@ -104,6 +119,10 @@ export function guestName(value: unknown) {
     .trim()
     .replace(/\p{Zs}+/gu, " ");
   return /[\p{L}\p{N}\p{So}]/u.test(label) && Array.from(label).length <= 48 ? label : null;
+}
+export function groupName(value: unknown) {
+  const label = guestName(value);
+  return label && Array.from(label).length <= 32 ? label : null;
 }
 const uuid = (x: unknown) =>
   typeof x === "string" &&
@@ -134,6 +153,20 @@ export function controlInput(op: Control, x: unknown): x is ControlBody {
     return exact(x, "room", "tag") && typeof x.tag === "string" && /^[a-f0-9]{64}$/.test(x.tag);
   if (!uuid(x.key) || !version(x.version) || !version(x.revision)) return false;
   const base = ["room", "key", "version", "revision"];
+  if (op === "group-create") return exact(x, ...base, "name") && groupName(x.name) !== null;
+  if (op === "group-rename")
+    return exact(x, ...base, "group", "name") && uuid(x.group) && groupName(x.name) !== null;
+  if (op === "group-assign")
+    return (
+      exact(x, ...base, "group", "target", "expected") &&
+      uuid(x.group) &&
+      uuid(x.target) &&
+      version(x.expected)
+    );
+  if (op === "group-recall")
+    return exact(x, ...base, "target", "expected") && uuid(x.target) && version(x.expected);
+  if (op === "group-enter" || op === "group-return" || op === "group-close")
+    return exact(x, ...base, "group") && uuid(x.group);
   if (op === "transfer-accept" || op === "transfer-decline" || op === "transfer-cancel")
     return exact(x, ...base, "transfer") && uuid(x.transfer);
   return ["admit", "reject", "remove", "offer", "demote", "transfer-offer"].includes(op)
@@ -144,7 +177,22 @@ const positive = (x: unknown): x is number => Number.isSafeInteger(x) && Number(
 function person(x: unknown): x is Person {
   return (
     record(x) &&
-    exact(x, "id", "revision", "name", "role", "state", "eligible") &&
+    exact(
+      x,
+      "id",
+      "revision",
+      "name",
+      "role",
+      "state",
+      "eligible",
+      ...(Object.hasOwn(x, "group") ? ["group", "inside"] : []),
+    ) &&
+    (!Object.hasOwn(x, "group") ||
+      (uuid(x.group) &&
+        typeof x.inside === "boolean" &&
+        !x.eligible &&
+        (x.role === "guest" || x.role === "participant") &&
+        (x.state === "connected" || x.state === "reconnecting"))) &&
     uuid(x.id) &&
     positive(x.revision) &&
     oneOf(x.role, roles) &&
@@ -177,6 +225,8 @@ export function controlResult(x: unknown): x is ControlResult {
       "until",
       "offer",
       ...(Object.hasOwn(x, "transfer") ? ["transfer"] : []),
+      ...(Object.hasOwn(x, "groups") ? ["groups"] : []),
+      ...(Object.hasOwn(x, "placement") ? ["placement"] : []),
       "locked",
       "present",
       "people",
@@ -207,6 +257,49 @@ export function controlResult(x: unknown): x is ControlResult {
   )
     return false;
   const active = x.people.filter((p) => p.state === "connected" || p.state === "reconnecting");
+  const ids = new Set<string>();
+  if (Object.hasOwn(x, "groups")) {
+    if (
+      x.role !== "host" ||
+      x.status !== "connected" ||
+      !Array.isArray(x.groups) ||
+      x.groups.length > 20
+    )
+      return false;
+    for (const g of x.groups) {
+      if (
+        !record(g) ||
+        !exact(g, "id", "name") ||
+        typeof g.id !== "string" ||
+        !uuid(g.id) ||
+        typeof g.name !== "string" ||
+        groupName(g.name) !== g.name ||
+        ids.has(g.id)
+      )
+        return false;
+      ids.add(g.id);
+    }
+  }
+  if (x.people.some((p) => p.group && !ids.has(p.group))) return false;
+  if (Object.hasOwn(x, "placement")) {
+    const g = x.placement;
+    if (
+      x.status !== "connected" ||
+      (x.role !== "participant" && x.role !== "guest") ||
+      !record(g) ||
+      !exact(g, "id", "name", "inside") ||
+      !uuid(g.id) ||
+      typeof g.name !== "string" ||
+      groupName(g.name) !== g.name ||
+      typeof g.inside !== "boolean" ||
+      x.offer ||
+      !active.some((p) => p.id === x.self) ||
+      active.some(
+        (p) => (p.role !== "participant" && p.role !== "guest") || (!g.inside && p.id !== x.self),
+      )
+    )
+      return false;
+  }
   if (Object.hasOwn(x, "transfer")) {
     const t = x.transfer;
     if (

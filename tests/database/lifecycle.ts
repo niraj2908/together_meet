@@ -468,7 +468,15 @@ export async function lifecycleTests(t: TestContext) {
       "signup cutoff and indexed cleanup enforce time, batch and rollback limits",
       async () => {
         const pending = await fixture(owner, db, false);
-        const stamp = (await read("SELECT tm.now_ms() AS n"))[0].n;
+        // Login and the next query can land in the same millisecond. Keep
+        // both sides of the signup cutoff inside this fixture's observed clock.
+        const stamp = (
+          await read(
+            `UPDATE tm.account_session SET issued=issued-1000,activity=activity-1000,observed=observed-1000
+            WHERE account=$1 RETURNING observed+1 AS n`,
+            [pending.id],
+          )
+        )[0].n;
         const at = Number(stamp);
         assert.ok(Number.isSafeInteger(at));
         await read("UPDATE tm.email_identity SET created_ms=$1 WHERE account=$2", [

@@ -3,6 +3,7 @@ import {
   controlInput,
   controlResult,
   guestName,
+  groupName,
   type Control,
   type ControlBody,
   type ControlResult,
@@ -36,7 +37,7 @@ export async function executeControl(
         input.key,
         guestName(input.name),
       ])
-    : await c.query("SELECT tm.control($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS result", [
+    : await c.query("SELECT tm.control($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS result", [
         op === "watch" ? "sync" : op,
         bytes(auth.account),
         bytes(auth.pre),
@@ -48,6 +49,8 @@ export async function executeControl(
         input.target ?? input.transfer ?? null,
         input.expected ?? null,
         input.key ?? null,
+        input.group ?? null,
+        groupName(input.name),
       ]);
   const result = query.rows[0]?.result;
   const fresh = result?.kind === "lobby" && result.issued === true;

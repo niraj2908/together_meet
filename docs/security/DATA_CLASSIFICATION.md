@@ -7,6 +7,7 @@ Proposed defaults require review before persistence. Never collect content for d
 | Public | Approved product documentation | Review before publication and retain revision history |
 | Operational | Coarse health counters for operators | Aggregate without names or raw IPs and expire after a proposed seven days |
 | Sensitive metadata | Membership, schedule, device sessions and consent receipts for scoped services | Minimize identifiers, expire live state at room end and set explicit schedule and receipt TTLs before persistence |
+| Sensitive live metadata | [Breakout names and placement](AUTHORIZATION_MATRIX.md) for the host and assigned user, scoped roster for entered peers | Avoid sensitive names. No browser persistence, movement history or recovery export. Clear placement on return or loss of membership. Delete groups on closure or observed expiry. WAL and old pages can persist |
 | Restricted content | Media, chat, files, transcripts, bookmarks and code for current authorized audience | Memory by default. Saved items require declared purpose, audience and expiry. Delete derivatives and search indexes too |
 | Recruitment restricted | Resumes, notes, panel chat and reports for assigned reviewers | Separate records and configurable round retention. Block saving without expiry. No candidate access to panel data |
 | Secrets | Session tokens, invitation material, signing and encryption keys | Restrict by service, avoid plaintext storage and logs, expire and rotate on compromise |

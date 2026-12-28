@@ -548,8 +548,53 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.liveRoom .recovery + .roomColumns {
+.liveRoom:has(.recovery) .roomColumns {
   display: none;
+}
+.groupTools {
+  display: grid;
+  gap: var(--gap-sm);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.groupTools small {
+  flex-basis: 100%;
+  color: var(--hint);
+}
+.assignGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+.groupTools input,
+.assignGroup select {
+  min-width: 0;
+  width: 11rem;
+  max-width: 100%;
+  flex: 1 1 9rem;
+  min-height: var(--target);
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: var(--border);
+  border-radius: var(--radius);
+  padding-inline: 0.7rem;
+}
+.assignGroup select:focus-visible,
+.groupTools input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.person[data-assignable="true"] {
+  flex-wrap: wrap;
+}
+.person[data-assignable="true"] .rowTools {
+  flex-basis: 100%;
+}
+.securityDialog #choice {
+  overflow-wrap: anywhere;
 }
 .liveRoom:has(.recovery) .roomButtons {
   display: none;

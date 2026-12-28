@@ -26,6 +26,8 @@ The [internal issuer](../../apps/api/migrations/0004_sessions.sql) stays private
 
 [0014](../../apps/api/migrations/0014_host_transfer.sql) keeps the same five runtime and twenty issuer grants. Only runtime can enter `tm.control` and `tm.instant`. The renamed implementations, transfer helpers and both tables stay private. [Verification](../../tools/database.ts) checks for accidental direct grants. Use the [two-account lock order](../architecture/TRANSACTION_PROTOCOL.md) for every ownership change.
 
+[0015](../../apps/api/migrations/0015_breakouts.sql) replaces the runtime control entry with a scoped version accepting optional destination and name. The role counts remain unchanged. Neither runtime nor issuer can read the group table, use the old unfiltered control function or execute the edit helper directly. Root policy still owns session, lock, handoff and moderation decisions.
+
 ## Pool and incident handling
 
 One runtime pool per process with four clients and a separate password issuer pool with two. Maintenance pools allow two each. The local cluster allows 16 connections including operator and reserved headroom. Acquire and lock limits are 2 seconds each, idle pool, statement and idle-in-transaction limits 5 seconds each, whole transaction 12 seconds. Size for two competing clients and observation, then measure before adding replicas. Never perform remote I/O while holding a client.

@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5D-2B · 2026-12-28
+
+[Local breakout rooms](docs/reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) reuse root admission, revisions and watches. Isolated migration 0015, restricted roles, concurrent moves, rollback, handoff, 100-seat accounting and two synthetic group workflows passed. Production confidentiality, cross-process recovery, physical-device coverage and media isolation remain open. Development data was left unchanged.
+
 ## Stage 2.5D-2A and 2.5D-2A-R · 2026-12-28
 
 [Service boundaries](docs/business/COMMERCIAL_ARCHITECTURE.md), [capacity accounting](docs/business/UNIT_ECONOMICS.md) and [validation methods](docs/business/CUSTOMER_VALIDATION.md) are documented proposals. The release requirement remains 100 real participants including the host in a 40-minute meeting. A 50-person pilot is proposed only. Remote desktop viewing and control are permanently excluded. No product code or infrastructure changed.

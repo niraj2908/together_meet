@@ -13,3 +13,5 @@ The web client needs fresh scoped state across independent sessions, including a
 See [measurements](../../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md).
 
 **Stage 2.5D-1 application.** Reuse watches for [ownership changes](../../reports/STAGE_02_5D_1_HOST_TRANSFER.md). Keep the room-local roster alias stable to preserve continuity. Rotate the two private device epochs and advance membership revisions under the root lock. Only the two affected projections carry pending offer details. Discard delayed snapshots, clear the tag and read again. A direct acceptance wake costs a fresh read per watcher but requires no second delivery channel. The single-process and burst limits above still apply.
+
+**Breakout scope.** Keep one root watch. Recheck the current [placement](../MEETING_LIFECYCLE.md) in PostgreSQL before each projection and derive the tag from that filtered snapshot. An obsolete tag yields the new authorized scope. Reassignment needs no extra subscriber or child connection. Root wake timing can still disclose activity. A response already released before commit cannot be recalled.

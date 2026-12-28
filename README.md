@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5D-2B](docs/reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) adds local breakout rooms. A verified host can create groups, assign attendees individually or distribute the unassigned attendees, then close one or all rooms. Attendees choose **Enter room** or **Return to main room**. The shared main roster is visible before assignment and after return. Use non-sensitive names. Only the host has an assignment overview. Try the [isolated Chrome workflow](docs/engineering/TESTING_STRATEGY.md) with synthetic verified identities. Audio and video remain unavailable.
+
 [Stage 2.5D-2A-R](docs/business/PRODUCT_STRATEGY.md) documents product scope, [access principles](docs/business/BUSINESS_MODEL.md), [resource cost methodology](docs/business/UNIT_ECONOMICS.md), [workspace boundaries](docs/business/COMMERCIAL_ARCHITECTURE.md) and [usability checks](docs/business/CUSTOMER_VALIDATION.md). These are engineering proposals. No hosted service or billing integration is available.
 
 [Stage 2.5D-1](docs/reports/STAGE_02_5D_1_HOST_TRANSFER.md) adds **Transfer ownership** beside an eligible co-host in an active, unlocked room. Both members need verified accounts and local password sign-ins less than five minutes old. The recipient can accept or decline. Only acceptance makes the former host a participant who can leave without ending the meeting. Ordinary unverified accounts remain restricted. Use the [isolated trial](docs/engineering/TESTING_STRATEGY.md) to exercise both roles.

@@ -36,7 +36,7 @@ export function person(s: Snapshot, id: string) {
   return p;
 }
 
-export async function controlTests(t: TestContext, owner: Database, db: Database) {
+export function controlFixtures(owner: Database, db: Database) {
   const account = (verified = false) =>
     owner.transaction(async (c) => {
       const id = randomUUID();
@@ -54,8 +54,8 @@ export async function controlTests(t: TestContext, owner: Database, db: Database
   const sync = async (auth: Caller, room: string) => snapshot(await run(auth, "sync", { room }));
   const act = async (auth: Caller, op: Control, s: Snapshot, target?: Person) =>
     snapshot(await run(auth, op, mutation(s, target)));
-  const setup = async () => {
-    const host = await account(true);
+  const setup = async (verified?: Awaited<ReturnType<typeof account>>) => {
+    const host = verified ?? (await account(true));
     const first = (await instant(db, host, "create", key())).result;
     assert.ok("kind" in first && first.kind === "host");
     const { room } = first;
@@ -98,6 +98,15 @@ export async function controlTests(t: TestContext, owner: Database, db: Database
       /clock_rollback/,
     );
   };
+  const command = (user: Caller, op: Control, data: ControlBody) => async (c: Connection) =>
+    (await executeControl(c, user, op, data)).result;
+  return { account, run, sync, act, setup, guest, connect, freeze, command };
+}
+export async function controlTests(t: TestContext, owner: Database, db: Database) {
+  const { account, run, sync, act, setup, guest, connect, freeze, command } = controlFixtures(
+    owner,
+    db,
+  );
   await t.test(
     "guest grant is independent, private, scoped and fenced by withdrawal, rejection and removal",
     async () => {
@@ -319,8 +328,6 @@ export async function controlTests(t: TestContext, owner: Database, db: Database
     },
   );
 
-  const command = (user: Caller, op: Control, data: ControlBody) => async (c: Connection) =>
-    (await executeControl(c, user, op, data)).result;
   await t.test(
     "bulk and simultaneous last-seat approvals serialize and roll back cleanly",
     async (t) => {
@@ -374,6 +381,59 @@ export async function controlTests(t: TestContext, owner: Database, db: Database
       );
       assert.equal(snapshot(retry.second).outcome, "bulk:1:1");
       assert.equal(await count(), 100);
+      const remaining = snapshot(retry.second).people.find((p) => p.state === "waiting");
+      assert.ok(remaining);
+      await connect(remaining.id === x.self ? b : a, room);
+      const full = await sync(host, room);
+      assert.equal(full.count, 100);
+      const first = snapshot(await run(host, "group-create", { ...mutation(full), name: "North" }));
+      const both = snapshot(await run(host, "group-create", { ...mutation(first), name: "South" }));
+      const bytes = async () =>
+        Number(
+          (
+            await sql(
+              owner,
+              `
+        SELECT sum(pg_column_size(m))+(SELECT sum(pg_column_size(g)) FROM tm.breakout g WHERE g.room=q.id) AS n
+        FROM tm.member m JOIN tm.room q ON q.id=m.room WHERE q.public_ref=$1 GROUP BY q.id`,
+              [room],
+            )
+          )[0].n,
+        );
+      const before = await bytes();
+      let queries = 0;
+      const start = performance.now();
+      const distributed = await db.transaction(async (c) => {
+        const measured = new Proxy(c, {
+          get(client, field) {
+            if (field !== "query") return Reflect.get(client, field);
+            return (...args: unknown[]) => {
+              queries++;
+              return Reflect.apply(client.query, client, args);
+            };
+          },
+        });
+        return snapshot(
+          (await executeControl(measured, host, "group-distribute", mutation(both))).result,
+        );
+      });
+      assert.equal(queries, 1);
+      const elapsed = performance.now() - start;
+      const growth = (await bytes()) - before;
+      assert.deepEqual(
+        distributed.groups?.map((g) => distributed.people.filter((p) => p.group === g.id).length),
+        [50, 49],
+      );
+      assert.equal(await count(), 100);
+      assert.deepEqual(await run(host, "admit", mutation(distributed, remaining)), {
+        error: "capacity_full",
+      });
+      const main = await act(host, "group-close-all", distributed);
+      assert.equal(main.count, 100);
+      assert.ok(main.people.every((p) => !p.group));
+      t.diagnostic(
+        `100 seats distribution ms ${elapsed.toFixed(2)} snapshot bytes ${Buffer.byteLength(JSON.stringify(distributed))} row growth ${growth} B busy after ${db.busy}`,
+      );
       t.diagnostic(
         `final seat and rollback lock waits ms ${race.elapsed.toFixed(1)}, ${retry.elapsed.toFixed(1)}`,
       );

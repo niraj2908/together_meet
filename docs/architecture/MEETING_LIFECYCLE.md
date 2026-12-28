@@ -27,6 +27,22 @@ stateDiagram-v2
 - When the host's last authorized connection drops, preserve the seat for 60 seconds. The clock continues. Freeze new approvals and privileged delegation while the owner is absent. A co-host can still protect the room by locking or removing an ordinary participant. No automatic takeover. Reconnect with the same live session and revision before grace ends. Otherwise enter Ending. An intentional owner exit requires a completed transfer first or ends the room. See [transfer](../security/SESSION_SECURITY.md).
 - Ending immediately denies all new activity and initiates cutoff. Finalize to Ended after teardown is recorded. At the hard deadline an active room becomes Expired even if the worker is late. Ending already denies grants and still requires cutoff by deadline. Both terminal paths retry cleanup independently. Deny an invalid clock, rollback beyond the last trusted observation or uncertain state. Use independent maximum-lifetime timers downstream.
 
+## Local breakouts
+
+Root admission and one connected control session precede assignment. Children share the original deadline and 100-person cap. A participant keeps one seat through every transition.
+
+| Event | Result under the root lock |
+| --- | --- |
+| Assign or reassign | Remove previous roster access immediately, clear pending co-host invitation and show only self and the new destination until explicit entry |
+| Distribute unassigned | Take connected ordinary attendees at execution time, order by room-local alias and cycle through open slots. Leave existing assignments untouched. Only the new batch is balanced |
+| Enter | Check current assignment, revisions, live parent and owner presence. Expose only entered peers in this group |
+| Return, recall or close | Clear assignment and restore the shared main roster. An attendee can return during a lock or temporary owner absence |
+| Lock | Clear pending placements, block new assignments and entry. Keep existing group membership through permitted reconnects. Unlock restores nothing |
+| Loss of contact | Reconnecting members see no roster until authorized recovery within root grace. Departure, revocation, removal or expiry clears access |
+| Ownership transfer | Pause organizer edits while an offer is pending. Keep group membership unchanged. Only the committed new owner receives the overview |
+
+The [control commands](../../packages/contracts/src/control.ts) use the existing device and root lock order. The authenticated root read validates and sweeps first. An edit checks the room and actor revisions, plus target revision for individual moves. Owner edits advance the owner revision. Entry, return and assignment advance affected participant revisions. This makes exact retries stale. After an ambiguous write read current state with the [existing watch](decisions/ADR-0008-meeting-updates.md) before acting again.
+
 ## Participant in a room
 
 ```mermaid

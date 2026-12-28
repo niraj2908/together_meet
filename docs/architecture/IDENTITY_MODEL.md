@@ -57,4 +57,6 @@ Use composite room and meeting references to reject cross-room substitutions, in
 
 Breakouts require an admitted parent, their own resource checks and a current assignment. Invalidate old subscriptions, keys and grants before moving. Count the person once across rooms. On removal, invalidate all child access and device leases, rotate affected keys and deny old revisions at the issuer. A genuinely new anonymous principal may evade recognition. Require waiting approval, invitation rotation and lock controls without fingerprinting. A shared account can also mask multiple humans. Measure real attendance independently of seat counts.
 
+[Local placement](DATABASE_SCHEMA.md) attaches to the root member and uses that member’s current device and revision. The host and co-hosts remain in main. Entering a group confers no evaluator, workspace, consent or media rights. Separate future media grants must bind the child and current membership revision.
+
 For panel data, prove the complete room runtime cannot read the records under [ADR 0001](decisions/ADR-0001-architecture-style.md). Require separate credentials and an independently isolated process if the shared process can reach panel data. No recruitment records until this passes. See [session binding](../security/SESSION_SECURITY.md) and [room transitions](MEETING_LIFECYCLE.md).

@@ -36,6 +36,9 @@ export function notice(previous: Snapshot | null, next: Snapshot) {
     return `${accepted} approved. ${skipped} still waiting.`;
   }
   if (!previous) return "";
+  if (next.status === "reconnecting") return "Connection interrupted. Restoring your room…";
+  if (previous.status === "reconnecting" && next.status === "connected")
+    return "Connection restored.";
   if (next.role !== previous.role) {
     if (next.role === "host")
       return "You’re now the host. You can manage invitations and end the meeting.";
@@ -44,6 +47,14 @@ export function notice(previous: Snapshot | null, next: Snapshot) {
     return next.role === "coHost" ? "You’re a co-host." : "You’re a participant.";
   }
   if (previous.locked !== next.locked) return next.locked ? "Meeting locked." : "Meeting unlocked.";
+  if (next.placement?.id !== previous.placement?.id)
+    return next.placement ? "You have a new breakout assignment." : "You’re back in the main room.";
+  if (next.placement?.inside && !previous.placement?.inside)
+    return "You entered the breakout room.";
+  if (next.groups && next.groups.length !== previous.groups?.length)
+    return next.groups.length > (previous.groups?.length ?? 0)
+      ? "Breakout room created."
+      : "Breakout rooms updated.";
   if (next.transfer && next.transfer.id !== previous.transfer?.id)
     return next.role === "host"
       ? "Transfer offered. You’re still the host."
@@ -55,7 +66,7 @@ export function notice(previous: Snapshot | null, next: Snapshot) {
   if (next.status === "connected" && previous.status !== "connected")
     return previous.status === "reconnecting" ? "Connection restored." : "You’re in the meeting.";
   if (next.count > previous.count) return "Participant joined.";
-  if (next.count < previous.count) return "Participant left or was removed.";
+  if (next.count < previous.count) return "Participant left this roster.";
   const before = new Set(previous.people.filter((p) => p.state === "waiting").map((p) => p.id));
   const count = next.people.filter((p) => p.state === "waiting" && !before.has(p.id)).length;
   return count === 0 ? "" : count === 1 ? "New request to join." : `${count} new requests to join.`;
@@ -136,11 +147,15 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
           return;
         }
         setMessage(
-          event.error === "capacity_full"
-            ? "All seats are taken."
-            : event.error === "locked"
-              ? "The meeting is locked."
-              : "That action is no longer available. Checking the latest state.",
+          event.error === "capacity_full" && op === "group-create"
+            ? "The 20 breakout rooms are in use."
+            : event.error === "bad_request" && op.startsWith("group-")
+              ? "Choose a different room name."
+              : event.error === "capacity_full"
+                ? "All seats are taken."
+                : event.error === "locked"
+                  ? "The meeting is locked."
+                  : "That action is no longer available. Checking the latest state.",
         );
         tag.current = "";
         schedule(900);
@@ -174,6 +189,7 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
       else if (op === "transfer-decline") setMessage("Transfer declined. You’re still a co-host.");
       else if (retries.current) setMessage(update || "Connection restored.");
       else if (update) setMessage(update);
+      else if (op.startsWith("group-")) setMessage("Breakout settings updated.");
       else if (action)
         setMessage(
           op === "reject"
@@ -215,7 +231,12 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
       }
     }
   }
-  function command(op: Control, target?: Person, base = current.current) {
+  function command(
+    op: Control,
+    target?: Person,
+    base = current.current,
+    options?: Pick<ControlBody, "group" | "name">,
+  ) {
     if (!base || mutation.current) return;
     void read(
       op,
@@ -228,6 +249,7 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
           ? { transfer: base.transfer.id }
           : {}),
         ...(target ? { target: target.id, expected: String(target.revision) } : {}),
+        ...options,
       },
       true,
     );
