@@ -92,6 +92,10 @@ Control extends `tm.member` with a public UUID alias, original queue limit, last
 
 The partial assignment index supports group updates and cleanup. Moving or renaming advances membership revisions. State transitions clear invalid assignments. Closing detaches members in one update before deleting child rows. The foreign key also clears references on child deletion. Root closure and expiry retire groups under the parent lock, with the existing maintenance pass covering idle rooms. See [transition rules](MEETING_LIFECYCLE.md).
 
+## Meeting continuity
+
+[0016](../../apps/api/migrations/0016_meeting_continuity.sql) adds one nullable millisecond timestamp, `tm.device.meeting_proof`. It carries the last local password confirmation for this binding only. Revocation or rebinding clears it. Expiry is evaluated on read and the row follows existing meeting cleanup and restore exclusions. No new lookup index, token history or background worker is needed. The session digest index and existing room/device keys locate the records.
+
 ## Data lifetime
 
 Follow the [data register](../security/DATA_CLASSIFICATION.md). Accounts, email addresses and password verifiers are sensitive durable data. Session digests, management references, pseudonymous attendance and room key history are sensitive live state. `tm.sweep` releases expired seats. Touching the room observation also retires stale waiting requests. The migration owner can call `tm.retire` with a bound room UUID to sweep and physically remove terminal non-host members, dependent devices and unused invite references. Rollback restores them together. Never regenerate a removed person's binding from an old request.

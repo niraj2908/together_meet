@@ -4,6 +4,7 @@ import {
   controlPath,
   controls,
   controlInput,
+  meetingRenewal,
   meetingActions,
   meetingPath,
   meetingInput,
@@ -42,6 +43,7 @@ import { authorize, callback, callbackPath } from "./external.ts";
 import type { Adapters } from "./providers.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { control } from "./database/control.ts";
+import { renewMeeting } from "./database/continuity.ts";
 import { RecoveryDispatch, resetPassword } from "./recovery.ts";
 import { verification, type OfflineDelivery } from "./verification.ts";
 import { Updates, eventFor } from "./updates.ts";
@@ -179,6 +181,11 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     proofs.set(id, { value, until: performance.now() + 1800000 });
     return value;
   }
+  function retainBrowser(reply: FastifyReply, pre: string) {
+    const entry = proofs.get(key(`pre:${pre}`));
+    if (entry && entry.until > performance.now()) entry.until = performance.now() + 1800000;
+    reply.header("set-cookie", cookie(mode, "pre", pre, 1800));
+  }
   function guest(req: FastifyRequest, reply: FastifyReply, reset = false): AuthResult {
     const old = readCookie(req, cookies.pre);
     const pre = !reset && old && SessionHandle.parse(old) ? old : token();
@@ -269,16 +276,18 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
             null,
             parse(
               body,
-              _req.routeOptions.url === `${controlPath}group-assign`
-                ? 7
-                : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
-                  ? 6
-                  : _req.routeOptions.url === `${prefix}/email-confirm` ||
-                      _req.routeOptions.url === `${prefix}/reset-password` ||
-                      _req.routeOptions.url === `${prefix}/external-link` ||
-                      _req.routeOptions.url === `${prefix}/external-unlink`
-                    ? 3
-                    : 2,
+              _req.routeOptions.url === `${prefix}/meeting-renew`
+                ? 5
+                : _req.routeOptions.url === `${controlPath}group-assign`
+                  ? 7
+                  : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
+                    ? 6
+                    : _req.routeOptions.url === `${prefix}/email-confirm` ||
+                        _req.routeOptions.url === `${prefix}/reset-password` ||
+                        _req.routeOptions.url === `${prefix}/external-link` ||
+                        _req.routeOptions.url === `${prefix}/external-unlink`
+                      ? 3
+                      : 2,
             ),
           );
         } catch {
@@ -390,6 +399,14 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
           }
         };
         const { result, issued } = await check();
+        // Only deliberate guest entry or a successful temporary stay may
+        // keep the same pre-login binding alive. Watches never refresh it.
+        if (
+          pre &&
+          browser &&
+          (issued || (op === "stay" && "kind" in result && result.kind === "snapshot"))
+        )
+          retainBrowser(reply, browser);
         if (issued)
           reply.header(
             "set-cookie",
@@ -462,6 +479,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
             "set-cookie",
             cookie(mode, "host", SessionHandle.parameter(issued).toString("base64url"), 3600),
           );
+        if (issued && pre) retainBrowser(reply, SessionHandle.parameter(pre).toString("base64url"));
         const status =
           "error" in result
             ? result.error === "expired"
@@ -473,6 +491,37 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         return reply.code(status).send(result);
       });
     }
+    routes.post(`${prefix}/meeting-renew`, { bodyLimit: limit }, async (req, reply) => {
+      const sid = readCookie(req, cookies.sid);
+      const handle = SessionHandle.parse(sid);
+      if (!sid || !handle) return send(reply, 401, { error: "expired" });
+      if (!meetingRenewal(req.body)) return send(reply, 400, { error: "bad_request" });
+      const input = req.body;
+      const result = await renewMeeting(
+        accounts(),
+        handle,
+        SessionHandle.parse(readCookie(req, cookies.host)),
+        input,
+        (email) => securityBudget(email, performance.now()),
+      );
+      if (typeof result === "string")
+        return send(reply, result === "limited" ? 429 : result === "invalid_proof" ? 409 : 401, {
+          error: result,
+        });
+      const next = SessionHandle.parameter(result.handle).toString("base64url");
+      proofs.delete(key(`sid:${sid}`));
+      updates.detach(key(sid));
+      updates.notify(input.room);
+      reply.header(
+        "set-cookie",
+        cookie(mode, "sid", next, Math.max(0, Math.floor((result.expires - Date.now()) / 1000))),
+      );
+      return send(reply, 200, {
+        state: "signed_in",
+        ...result.identity,
+        csrf: proof(`sid:${next}`),
+      });
+    });
     routes.get(`${prefix}/session`, async (req, reply) => {
       const value = readCookie(req, cookies.sid);
       const handle = SessionHandle.parse(value);

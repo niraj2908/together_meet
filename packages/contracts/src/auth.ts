@@ -15,7 +15,7 @@ export function canonicalEmail(input: string) {
   return `${local}@${domain}`;
 }
 
-function fits(value: string) {
+export function fitsPassword(value: string) {
   return (
     value.length <= 1024 &&
     value.isWellFormed() &&
@@ -24,7 +24,7 @@ function fits(value: string) {
 }
 
 export function passwordProblem(value: string) {
-  if (!fits(value) || !fits(value.normalize("NFC"))) return "password_size";
+  if (!fitsPassword(value) || !fitsPassword(value.normalize("NFC"))) return "password_size";
   const normalized = value.normalize("NFC");
   if (Array.from(normalized).length < 15) return "password_short";
   const common = normalized.trim().toLowerCase();
@@ -71,7 +71,7 @@ export function securityInput(action: SecurityAction, body: unknown): SecurityIn
     !Object.hasOwn(body, "currentPassword") ||
     typeof body.currentPassword !== "string" ||
     !body.currentPassword ||
-    !fits(body.currentPassword)
+    !fitsPassword(body.currentPassword)
   )
     return null;
   const currentPassword = body.currentPassword;
@@ -247,7 +247,7 @@ export function verificationInput(
     !Object.hasOwn(body, "currentPassword") ||
     typeof body.currentPassword !== "string" ||
     !body.currentPassword ||
-    !fits(body.currentPassword)
+    !fitsPassword(body.currentPassword)
   )
     return null;
   const currentPassword = body.currentPassword;

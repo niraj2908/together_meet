@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Control, Person, Snapshot } from "@together/contracts";
-import { Icon } from "./account-ui.tsx";
+import { Icon, PasswordField } from "./account-ui.tsx";
 import { Assignment, Breakouts, type RoomCommand } from "./breakouts.tsx";
 
 export const time = (ms: number) =>
@@ -109,6 +109,7 @@ function Decision({
   );
 }
 type Props = {
+  renew: (base: Snapshot, password?: string) => Promise<string>;
   data: Snapshot;
   busy: boolean;
   command: RoomCommand;
@@ -116,12 +117,94 @@ type Props = {
   feedback: ReactNode;
   message: string;
 };
-export function Participants({ data, busy, command, children, message, feedback }: Props) {
+function PasswordCheck({
+  data,
+  busy,
+  renew,
+  cancel,
+}: Pick<Props, "data" | "busy" | "renew"> & { cancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const password = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      className="securityDialog"
+      ref={ref}
+      aria-labelledby="proof-title"
+      aria-describedby="proof-scope"
+      onCancel={(e) => {
+        if (submitting) e.preventDefault();
+        else cancel();
+      }}
+    >
+      <h2 id="proof-title">Confirm your password</h2>
+      <p id="proof-scope">
+        Confirm for up to five minutes in this meeting. Pending role offers involving you will
+        close. Your role won’t change.
+      </p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy || !password.current?.value) return;
+          const value = password.current.value;
+          password.current.value = "";
+          setError("");
+          setSubmitting(true);
+          const problem = await renew(data, value);
+          setSubmitting(false);
+          if (!problem) cancel();
+          else {
+            setError(problem);
+            password.current?.focus();
+          }
+        }}
+      >
+        <PasswordField
+          inputRef={password}
+          name="meetingPassword"
+          label="Current password"
+          problem={error}
+        />
+        <div className="dialogActions">
+          <button
+            type="button"
+            className="cancel settingAction"
+            disabled={submitting}
+            onClick={cancel}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="primary" disabled={busy}>
+            {submitting ? "Checking…" : busy ? "Waiting for connection…" : "Confirm"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+export function Participants({ data, busy, command, children, message, feedback, renew }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
   }, []);
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [checking, setChecking] = useState<Pick<Snapshot, "version" | "revision"> | null>(null);
+  const { renewBy, proofUntil } = data.continuity ?? {};
+  const idleSoon = renewBy != null && renewBy - data.now <= 300000;
+  const finalCutoff =
+    data.continuity &&
+    !renewBy &&
+    data.role !== "anonymousHost" &&
+    data.until < data.deadline &&
+    data.until - data.now <= 300000;
+  const proofDue =
+    proofUntil != null && proofUntil - data.now <= 30000 && !data.offer && !data.transfer;
   const owner = data.role === "host" || data.role === "anonymousHost";
   const moderator = owner || data.role === "coHost";
   const entrants = data.people.filter(
@@ -369,8 +452,32 @@ export function Participants({ data, busy, command, children, message, feedback 
       <div className="roomNotice" role="status">
         {message} {soon && "Meeting ending soon."}{" "}
         {stay && data.until - data.now < 120000 && "Access expires soon. Confirm to stay."}
+        {idleSoon && " Your sign-in expires soon. Stay signed in to continue."}
+        {idleSoon &&
+          (transfer || data.offer) &&
+          " Renewing closes pending role offers involving you."}
+        {finalCutoff &&
+          " Your session is ending. You’ll need to sign in again. This access can’t be extended."}
       </div>
       {feedback}
+      {idleSoon && (
+        <div className="roomButtons">
+          <button
+            type="button"
+            disabled={busy}
+            className="primary"
+            onClick={() => void renew(data)}
+          >
+            Stay signed in
+          </button>
+        </div>
+      )}
+      {checking &&
+        proofDue &&
+        checking.revision === data.revision &&
+        checking.version === data.version && (
+          <PasswordCheck data={data} busy={busy} renew={renew} cancel={() => setChecking(null)} />
+        )}
       {transfer && peer && (
         <section aria-labelledby="ownership-title" className="queue">
           <h2 id="ownership-title">{owner ? "Awaiting acceptance" : "Become the host?"}</h2>
@@ -497,6 +604,22 @@ export function Participants({ data, busy, command, children, message, feedback 
               <Remaining caption="Access ends" until={data.until} now={data.now} />
             </p>
           </div>
+          {proofDue && (
+            <>
+              <p>
+                Changing host or co-host requires both people to confirm their passwords within five
+                minutes.
+              </p>
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={() => setChecking({ revision: data.revision, version: data.version })}
+              >
+                Confirm password
+              </button>
+            </>
+          )}
           {!data.present && (
             <p className="notice">The host is reconnecting. Admissions are paused.</p>
           )}

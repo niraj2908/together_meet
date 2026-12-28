@@ -7,6 +7,9 @@ import {
   type Person,
   type Snapshot,
   type Terminal,
+  type AuthResult,
+  type AuthState,
+  type MeetingRenewal,
 } from "@together/contracts";
 
 export async function sendControl(
@@ -78,12 +81,20 @@ export function delayed(previous: Snapshot, next: Snapshot) {
   );
 }
 
-export function useLive(csrf: string, restore: boolean, expire: () => void, guestEntry: boolean) {
+export function useLive(
+  csrf: string,
+  restore: boolean,
+  expire: () => void,
+  guestEntry: boolean,
+  rotate: (signal: AbortSignal, input: MeetingRenewal) => Promise<AuthResult>,
+  renewed: (previous: string, next: Extract<AuthState, { state: "signed_in" }>) => void,
+) {
   const [view, setView] = useState<Snapshot | null>(null);
   const [ended, setEnded] = useState<Terminal["reason"] | null>(null);
   const [checked, setChecked] = useState(!restore);
   const [lost, setLost] = useState(false);
   const [working, setWorking] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
   const [message, setMessage] = useState("");
   const current = useRef<Snapshot | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -104,6 +115,7 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
   }
   function close(reason: Terminal["reason"] | null) {
     stop();
+    setReconciling(false);
     setEnded(reason);
     setLost(false);
     setMessage("");
@@ -211,6 +223,7 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
       setLost(false);
       setChecked(true);
       setView(next);
+      setReconciling(false);
       const auto =
         next.status === "reconnecting" ||
         ((next.status === "approved" || next.status === "admitted") && next.now < next.until);
@@ -230,6 +243,64 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
         setWorking(false);
       }
     }
+  }
+  async function renew(base: Snapshot, password?: string) {
+    if (mutation.current || current.current !== base) return "Room updated. Try again.";
+    stop();
+    mutation.current = true;
+    setWorking(true);
+    setMessage("");
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const result = await rotate(controller.signal, {
+        room: base.room,
+        self: base.self,
+        version: String(base.version),
+        revision: String(base.revision),
+        ...(password !== undefined ? { currentPassword: password } : {}),
+      });
+      if (pending.current !== controller) return "";
+      if ("error" in result) {
+        if (result.error === "forbidden" || result.error === "expired") {
+          close("expired");
+          expire();
+          return "";
+        }
+        if (result.error === "unavailable") throw new Error();
+        const error =
+          result.error === "invalid_credentials"
+            ? "Check your current password."
+            : result.error === "limited"
+              ? "Too many attempts. Try again later."
+              : "Couldn’t confirm. Check the latest room state and try again.";
+        if (!password) setMessage(error);
+        return error;
+      }
+      if (result.state !== "signed_in") throw new Error();
+      renewed(csrf, result);
+      // The commit fences the old membership revision. Keep actions disabled
+      // until the first authoritative projection under the new cookie.
+      setReconciling(true);
+      setMessage(password ? "Password confirmed for this meeting." : "You’re still signed in.");
+    } catch {
+      if (pending.current === controller) {
+        setLost(true);
+        retries.current = 1;
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (pending.current === controller) {
+        mutation.current = false;
+        pending.current = null;
+        setWorking(false);
+        // Never retry a credential mutation. Resolve uncertain delivery by reading.
+        tag.current = "";
+        schedule(40);
+      }
+    }
+    return "";
   }
   function command(
     op: Control,
@@ -317,10 +388,11 @@ export function useLive(csrf: string, restore: boolean, expire: () => void, gues
     view,
     ended,
     lost,
-    working,
+    working: working || (reconciling && !lost),
     message,
     checked,
     command,
+    renew,
     close,
     open: (ref: string) => {
       if (!current.current) setChecked(false);

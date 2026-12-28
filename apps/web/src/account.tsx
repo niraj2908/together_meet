@@ -238,6 +238,13 @@ export function Account() {
             guestEntry={session.state === "guest" && location.pathname === "/guest"}
             key={session.state === "signed_in" ? session.email : "anonymous"}
             auth={session}
+            renewed={(previous, next) =>
+              setSession((old) =>
+                old?.state === "signed_in" && old.csrf === previous && old.email === next.email
+                  ? next
+                  : old,
+              )
+            }
             dark={dark}
             toggle={() => setDark(!dark)}
             invitation={invitation}

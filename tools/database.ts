@@ -116,6 +116,7 @@ async function main() {
             AND NOT has_function_privilege('tm.change_breakout(tm.room,tm.member,text,uuid,text,uuid,integer)','EXECUTE')
             AND NOT has_function_privilege('tm.original_instant(text,bytea,bytea,bytea,text,uuid,integer,bytea,bytea)','EXECUTE')
             AND CASE WHEN current_user='tm_runtime' THEN
+            NOT has_function_privilege('tm.continue_meeting(bytea,bytea,text,uuid,integer,integer,bytea,bytea)','EXECUTE') AND
             has_function_privilege('tm.command(uuid,uuid,integer,text,uuid,integer,uuid,uuid,bytea)','EXECUTE')
             AND has_function_privilege('tm.session_action(text,bytea,bytea,uuid)','EXECUTE')
             AND has_function_privilege('tm.guest_request(bytea,bytea,bytea,bytea,uuid,text)','EXECUTE')
@@ -145,7 +146,8 @@ async function main() {
             AND has_function_privilege('tm.passkey_login(bytea,bytea,bytea,bytea,bigint,boolean,boolean)','EXECUTE')
             AND has_function_privilege('tm.passkey_manage(bytea,uuid,bytea)','EXECUTE')
             AND (SELECT count(*) FROM pg_proc WHERE pronamespace='tm'::regnamespace
-                AND has_function_privilege(oid,'EXECUTE'))=20 END`);
+                AND has_function_privilege(oid,'EXECUTE'))=21
+            AND has_function_privilege('tm.continue_meeting(bytea,bytea,text,uuid,integer,integer,bytea,bytea)','EXECUTE') END`);
             if (access.rowCount !== 1) throw new DatabaseError("unsafe_database_access");
           });
         } finally {

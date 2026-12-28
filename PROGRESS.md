@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5D-3 · 2026-12-28
+
+[In-room session continuity](docs/reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) separates explicit idle rotation from five-minute room password proof. Isolated migration 0016, 167 automated tests and Chrome transfer and breakout workflows passed. The 40-minute clock was simulated. Physical sleep, elapsed-time operation and cross-process revocation remain open.
+
 ## Stage 2.5D-2B · 2026-12-28
 
 [Local breakout rooms](docs/reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) reuse root admission, revisions and watches. Isolated migration 0015, restricted roles, concurrent moves, rollback, handoff, 100-seat accounting and two synthetic group workflows passed. Production confidentiality, cross-process recovery, physical-device coverage and media isolation remain open. Development data was left unchanged.

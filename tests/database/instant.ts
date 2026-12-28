@@ -14,6 +14,8 @@ import {
   type MeetingResult,
 } from "../../packages/contracts/src/index.ts";
 import { contend, sql } from "./fixtures.ts";
+import { controlFixtures, snapshot } from "./control.ts";
+import { renewMeetingOn } from "../../apps/api/src/database/continuity.ts";
 
 const key = () => ({ key: randomUUID() });
 const action = (m: { room: string; version: number }) => ({
@@ -57,8 +59,8 @@ export async function instantTests(t: TestContext, owner: Database, db: Database
       const sid = `tm-local-account=${bytes}`;
       const headers = { host: origin.slice(7), origin, cookie: sid };
       try {
-        const current = await app.inject({ url: "/api/v1/auth/session", headers });
-        const csrf = current.json().csrf;
+        const bootstrap = await app.inject({ url: "/api/v1/auth/session", headers });
+        const csrf = bootstrap.json().csrf;
         const send = async (
           op: MeetingAction,
           input: MeetingBody,
@@ -99,6 +101,37 @@ export async function instantTests(t: TestContext, owner: Database, db: Database
         assert.equal((await send("restricted", key(), proof)).status, 429);
         const started = host((await send("start", action(room), proof)).data);
         const invite = share((await send("invite", action(started), proof)).data);
+        // Use the existing quota fixture. Roll back the shortened sponsor
+        // lifetime and rotation before exercising real logout below.
+        const { command, freeze, sync } = controlFixtures(owner, db);
+        const creator = { ...auth, guest: null, host: SessionHandle.parse(first.cookie.value) };
+        const current = await sync(creator, room.room);
+        assert.equal(current.role, "anonymousHost");
+        assert.equal(current.continuity?.proofUntil, null);
+        await freeze(current.now, async (c) => {
+          await c.query(
+            "UPDATE tm.account_session SET issued=issued-1560000,activity=activity-1560000 WHERE digest=sha256($1)",
+            [SessionHandle.parameter(auth.account)],
+          );
+          await c.query(
+            "UPDATE tm.device SET expires=expires WHERE room=(SELECT id FROM tm.room WHERE public_ref=$1)",
+            [room.room],
+          );
+          const body = {
+            ...action(current),
+            self: current.self,
+            revision: String(current.revision),
+          };
+          assert.equal(await renewMeetingOn(c, auth.account, null, body, null), null);
+          const renewed = await renewMeetingOn(c, auth.account, creator.host, body, null);
+          assert.ok(renewed);
+          const kept = snapshot(
+            await command({ ...creator, account: renewed.handle }, "sync", { room: room.room })(c),
+          );
+          assert.equal(kept.role, "anonymousHost");
+          assert.equal(kept.until, current.until);
+          assert.equal(kept.continuity?.proofUntil, null);
+        });
         const visitor = await account();
         const joined = await call(visitor, "join", { ...key(), locator: invite.reference });
         assert.ok("kind" in joined && joined.kind === "pending");

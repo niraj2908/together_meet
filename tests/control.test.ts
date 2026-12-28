@@ -8,9 +8,28 @@ import test from "node:test";
 import {
   guestName,
   groupName,
+  meetingRenewal,
   controlInput,
   controlResult,
 } from "../packages/contracts/src/control.ts";
+
+test("renewal binds an exact meeting, caller and revisions and never accepts client authority", () => {
+  const body = { room: "r".repeat(32), self: randomUUID(), version: "1", revision: "2" };
+  assert.ok(meetingRenewal(body));
+  assert.ok(meetingRenewal({ ...body, currentPassword: "नमस्ते" }));
+  for (const change of [
+    { room: "" },
+    { self: "" },
+    { revision: "0" },
+    { version: 1 },
+    { role: "host" },
+    { proofUntil: "1" },
+    { currentPassword: "" },
+    { currentPassword: "é".repeat(513) },
+  ]) {
+    assert.ok(!meetingRenewal({ ...body, ...change }));
+  }
+});
 
 test("breakout commands bind exact room, operation, membership and target fields", () => {
   const base = { room: "A".repeat(32), key: randomUUID(), version: "1", revision: "3" };
@@ -208,6 +227,15 @@ test("private transfer projections expire, invalidate watches and reject delayed
   };
   const transfer = { id: randomUUID(), peer, until: 60100 };
   const pending = { ...state, transfer };
+  const continuity = { renewBy: 90000, proofUntil: 100 };
+  assert.ok(controlResult({ ...pending, continuity }));
+  for (const invalid of [
+    { renewBy: state.deadline },
+    { proofUntil: state.now + 300001 },
+    { password: "x" },
+  ]) {
+    assert.ok(!controlResult({ ...pending, continuity: { ...continuity, ...invalid } }));
+  }
   assert.ok(controlResult(pending));
   assert.ok(
     controlResult({

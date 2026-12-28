@@ -27,6 +27,12 @@ stateDiagram-v2
 - When the host's last authorized connection drops, preserve the seat for 60 seconds. The clock continues. Freeze new approvals and privileged delegation while the owner is absent. A co-host can still protect the room by locking or removing an ordinary participant. No automatic takeover. Reconnect with the same live session and revision before grace ends. Otherwise enter Ending. An intentional owner exit requires a completed transfer first or ends the room. See [transfer](../security/SESSION_SECURITY.md).
 - Ending immediately denies all new activity and initiates cutoff. Finalize to Ended after teardown is recorded. At the hard deadline an active room becomes Expired even if the worker is late. Ending already denies grants and still requires cutoff by deadline. Both terminal paths retry cleanup independently. Deny an invalid clock, rollback beyond the last trusted observation or uncertain state. Use independent maximum-lifetime timers downstream.
 
+## Continuing a live session
+
+Only a connected account device gets its own renewal and password cutoffs in the existing watch. Use server time. Offer **Stay signed in** in the last five minutes of a movable idle window that ends before the room. A session already aged at entry may need a second confirmation. Waiting, passive traffic, suspend and reconnect never slide the account idle window. Keep the original absolute, signup, temporary host, guest, contact and room limits.
+
+After [rotation](../security/SESSION_SECURITY.md), the same member retains ownership, seat and assignment. Invalidate pending delegation involving that member. Reconcile from an authorized snapshot before enabling actions. If delivery was interrupted, read current state with the cookie the browser actually has. Require sign-in if it no longer resolves. Never replay a password or recover a device from the room reference.
+
 ## Local breakouts
 
 Root admission and one connected control session precede assignment. Children share the original deadline and 100-person cap. A participant keeps one seat through every transition.

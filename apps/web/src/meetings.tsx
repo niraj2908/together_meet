@@ -11,7 +11,7 @@ import {
   type MeetingAction,
   type MeetingBody,
 } from "@together/contracts";
-import { BrandBar, Feedback, Icon } from "./account-ui.tsx";
+import { BrandBar, Feedback, Icon, call } from "./account-ui.tsx";
 
 import { useLive, sendControl } from "./live.ts";
 import { Participants, Remaining, time } from "./participants.tsx";
@@ -66,6 +66,7 @@ type Props = {
   guestEntry: boolean;
   inRoom: (value: boolean) => void;
   auth: AuthState;
+  renewed: (previous: string, next: Extract<AuthState, { state: "signed_in" }>) => void;
   dark: boolean;
   toggle: () => void;
   security: () => void;
@@ -243,6 +244,7 @@ function ConfirmMeeting({
 
 export default function Meetings({
   auth,
+  renewed,
   dark,
   toggle,
   security,
@@ -257,7 +259,14 @@ export default function Meetings({
 }: Props) {
   type Action = MeetingAction | "guest";
   type Input = MeetingBody & { name?: string };
-  const live = useLive(auth.csrf, invitation === null, refresh, guestEntry);
+  const live = useLive(
+    auth.csrf,
+    invitation === null,
+    refresh,
+    guestEntry,
+    (signal, body) => call("meeting-renew", signal, auth.csrf, body),
+    renewed,
+  );
   const { view, ended, checked } = live;
   const [name, setName] = useState("");
   const [waitingAvatar, setWaitingAvatar] = useState("");
@@ -552,6 +561,7 @@ export default function Meetings({
 
       {active && view ? (
         <Participants
+          renew={live.renew}
           feedback={feedback}
           data={view}
           command={live.command}

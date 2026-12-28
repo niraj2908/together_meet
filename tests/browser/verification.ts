@@ -197,11 +197,17 @@ try {
     await click(".meetMenu button");
     await element(".sessionSection");
   }
-  async function context() {
+  let previousContext: string | undefined;
+  async function context(sameBrowser = false) {
     sessionId = undefined;
-    const { browserContextId } = await cmd("Target.createBrowserContext", {
-      disposeOnDetach: true,
-    });
+    if (!sameBrowser)
+      previousContext = (
+        await cmd("Target.createBrowserContext", {
+          disposeOnDetach: true,
+        })
+      ).browserContextId;
+    const browserContextId = previousContext;
+    assert.ok(browserContextId);
     const { targetId } = await cmd("Target.createTarget", { url: "about:blank", browserContextId });
     const id = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
     sessionId = id;

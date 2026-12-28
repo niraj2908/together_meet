@@ -68,6 +68,7 @@ export function createApp(auth?: LocalAuth) {
           "register",
           "login",
           "logout",
+          "meeting-renew",
           ...securityActions,
           ...verificationActions,
           ...recoveryActions,

@@ -3,7 +3,7 @@ import { Database } from "../../apps/api/src/database/pool.ts";
 import { fixture } from "../database/lifecycle.ts";
 
 type Browser = {
-  context(): Promise<() => void>;
+  context(sameBrowser?: boolean): Promise<() => void>;
   cmd(method: string, params?: Record<string, unknown>): Promise<unknown>;
   view(expression: string): Promise<unknown>;
   until(expression: string, label: string): Promise<void>;
@@ -23,7 +23,31 @@ export function meetingBrowser({ context, cmd, view, until, enter, click, size }
     await enter("#password", user.password);
     await click(".primary");
     await until("document.querySelector('.newMeeting')", "signed-in home");
-    return activate;
+    return Object.assign(activate, {
+      age: async (ms: number) => {
+        // Age only this synthetic principal. The normal device trigger clips
+        // the binding to the new simulated idle cutoff.
+        await admin.transaction(async (c) => {
+          await c.query(
+            "UPDATE tm.account_session SET issued=issued-$2::bigint,activity=activity-$2::bigint WHERE account=$1",
+            [user.id, ms],
+          );
+          await c.query(
+            "UPDATE tm.device SET expires=expires WHERE account_session IN (SELECT id FROM tm.account_session WHERE account=$1)",
+            [user.id],
+          );
+        });
+      },
+      confirmPassword: async () => {
+        await press("Confirm password");
+        await enter("#meetingPassword", user.password);
+        await click("dialog[open] .primary");
+        await until(
+          "!document.querySelector('dialog[open]') && document.querySelector('.roomNotice')?.textContent.includes('Password confirmed')",
+          "scoped password confirmation",
+        );
+      },
+    });
   };
   const button = (text: string) =>
     `[...document.querySelectorAll("button:not(:disabled)")].find(b=>b.textContent.trim()===${JSON.stringify(text)})`;
@@ -106,6 +130,36 @@ export async function transferSmoke(browser: Browser) {
     await click(".joinButton");
     host();
     await click(".rowTools .admit");
+    await ready("Invite co-host");
+    await host.age(1560000);
+    await peer.age(360000);
+    peer();
+    const secondTab = await browser.context(true);
+    await ready("Confirm password");
+    await size(320, 650);
+    await press("Confirm password");
+    await until("document.querySelector('#meetingPassword')", "password prompt");
+    await size(320, 650);
+    await key("Escape");
+    await until("!document.querySelector('dialog[open]')", "cancelled password check");
+    peer();
+    await peer.confirmPassword();
+    secondTab();
+    await until(
+      "document.querySelector('.liveRoom') && !document.querySelector('.recovery') && !(" +
+        button("Confirm password") +
+        ")",
+      "sibling tab resynchronized",
+    );
+    host();
+    await press("Stay signed in");
+    await until(
+      "document.querySelector('.roomNotice')?.textContent.includes('still signed in') && !document.querySelector('.roomNotice')?.textContent.includes('expires soon')",
+      "renewed idle window",
+    );
+    await ready("Confirm password");
+    assert.ok(!(await view(button("Invite co-host"))));
+    await host.confirmPassword();
     await confirm("Invite co-host");
     peer();
     await confirm("Accept co-host");
@@ -130,8 +184,13 @@ export async function transferSmoke(browser: Browser) {
     await link(true);
     await until("document.querySelector('.recovery')", "offline recovery");
     assert.ok(!(await view(button("Accept ownership"))));
+    const started = performance.now();
     await link(false);
     await ready("Accept ownership");
+    console.log(
+      "Chrome continuity, second tab, password and idle renewal, offline recovery ms",
+      Math.round(performance.now() - started),
+    );
     await view("window.beforeReload=true");
     await cmd("Page.reload");
     await until(

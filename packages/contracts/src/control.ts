@@ -1,4 +1,5 @@
 import { isReference } from "./instant.ts";
+import { fitsPassword } from "./auth.ts";
 
 export const controlPath = "/api/v1/meetings/control/";
 export const controls = [
@@ -63,6 +64,7 @@ export type Snapshot = {
   deadline: number;
   until: number;
   offer: boolean;
+  continuity?: { renewBy: number | null; proofUntil: number | null };
   transfer?: { id: string; peer: string; until: number };
   groups?: Group[];
   placement?: Group & { inside: boolean };
@@ -128,6 +130,32 @@ const uuid = (x: unknown) =>
   typeof x === "string" &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
 const version = (x: unknown) => typeof x === "string" && /^[1-9]\d{0,8}$/.test(x);
+export type MeetingRenewal = {
+  room: string;
+  self: string;
+  version: string;
+  revision: string;
+  currentPassword?: string;
+};
+export function meetingRenewal(x: unknown): x is MeetingRenewal {
+  if (
+    !record(x) ||
+    !isReference(x.room) ||
+    !uuid(x.self) ||
+    !version(x.version) ||
+    !version(x.revision)
+  )
+    return false;
+  const keys = ["room", "self", "version", "revision"];
+  if (exact(x, ...keys)) return true;
+  return (
+    exact(x, ...keys, "currentPassword") &&
+    typeof x.currentPassword === "string" &&
+    !!x.currentPassword &&
+    fitsPassword(x.currentPassword) &&
+    fitsPassword(x.currentPassword.normalize("NFC"))
+  );
+}
 const record = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === "object" && !Array.isArray(x);
 const exact = (x: Record<string, unknown>, ...keys: string[]) =>
@@ -224,6 +252,7 @@ export function controlResult(x: unknown): x is ControlResult {
       "deadline",
       "until",
       "offer",
+      ...(Object.hasOwn(x, "continuity") ? ["continuity"] : []),
       ...(Object.hasOwn(x, "transfer") ? ["transfer"] : []),
       ...(Object.hasOwn(x, "groups") ? ["groups"] : []),
       ...(Object.hasOwn(x, "placement") ? ["placement"] : []),
@@ -257,6 +286,21 @@ export function controlResult(x: unknown): x is ControlResult {
   )
     return false;
   const active = x.people.filter((p) => p.state === "connected" || p.state === "reconnecting");
+  if (Object.hasOwn(x, "continuity")) {
+    const value = x.continuity;
+    if (
+      x.status !== "connected" ||
+      x.role === "guest" ||
+      !record(value) ||
+      !exact(value, "renewBy", "proofUntil") ||
+      (value.renewBy !== null && (!positive(value.renewBy) || value.renewBy >= x.deadline)) ||
+      (value.proofUntil !== null &&
+        (x.role === "anonymousHost" ||
+          !positive(value.proofUntil) ||
+          value.proofUntil > x.now + 300000))
+    )
+      return false;
+  }
   const ids = new Set<string>();
   if (Object.hasOwn(x, "groups")) {
     if (

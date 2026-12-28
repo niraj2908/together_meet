@@ -34,6 +34,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5D-2B](../reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) measures 75,766 B entry JS (+1), 88,487 B initial static (+168) and 12,068 B deferred meetings (+1,862), gzip. The shared styles and lazy group UI reuse the existing watch. Keep one application query per edit and verify bursts before multi-process deployment.
 
+[Stage 2.5D-3](../reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) measures 75,859 B entry JS (+93), 88,580 B initial static (+93) and 13,038 B deferred meetings (+970), gzip. The cookie serialization and lazy confirmation UI use existing watch updates. Budget two issuer queries for idle renewal or three with password proof, plus a fresh room read. No per-device timer or new polling loop.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

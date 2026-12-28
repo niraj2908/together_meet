@@ -79,18 +79,25 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 
 export type Action = "login" | "register" | "logout" | "session";
 export async function call(
-  action: Action | "sessions" | SecurityAction,
+  action: Action | "sessions" | "meeting-renew" | SecurityAction,
   signal: AbortSignal,
   csrf?: string,
   payload?: unknown,
 ): Promise<AuthResult> {
-  const result = await exchange(action, signal, csrf, payload);
+  // Serialize cookie writers with session bootstrap across same-origin tabs.
+  // The server still rejects stale bindings on browsers without Web Locks.
+  const execute = () => exchange(action, signal, csrf, payload);
+  const result =
+    navigator.locks && ["login", "logout", "session", "meeting-renew"].includes(action)
+      ? await navigator.locks.request("tm-account-cookie", { signal }, execute)
+      : await execute();
   if (!isAuthResult(result)) throw new Error();
   return result;
 }
 export async function exchange(
   action:
     | Action
+    | "meeting-renew"
     | "sessions"
     | SecurityAction
     | VerificationAction
