@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5D-2A and 2.5D-2A-R · 2026-12-28
+
+[Service boundaries](docs/business/COMMERCIAL_ARCHITECTURE.md), [capacity accounting](docs/business/UNIT_ECONOMICS.md) and [validation methods](docs/business/CUSTOMER_VALIDATION.md) are documented proposals. The release requirement remains 100 real participants including the host in a 40-minute meeting. A 50-person pilot is proposed only. Remote desktop viewing and control are permanently excluded. No product code or infrastructure changed.
+
 ## Stage 2.5D-1 · 2026-12-27
 
 [Atomic host transfer](docs/reports/STAGE_02_5D_1_HOST_TRANSFER.md) adds a private offer and explicit acceptance to existing meeting controls. Migration 0014 moves one live owner under lock, rotates room authority and fences old requests. Verified with isolated synthetic accounts. Shared revocation delivery, longer session continuity and production verification remain open.

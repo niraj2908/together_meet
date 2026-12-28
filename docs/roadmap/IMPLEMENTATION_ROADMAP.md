@@ -17,16 +17,21 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 2.3C | [Optional local device preview](../reports/STAGE_02_3C_DEVICE_PREVIEW.md) · camera, mic level and speaker checks before entry. Physical hardware and cross-browser validation remain open |
 | 2.4 | [System architecture and performance specification](../architecture/MEDIA_ARCHITECTURE.md) · proposals and workload calculations only. No passing media gate |
 | 2.4-R1 | [Operating envelopes](../infrastructure/MEDIA_CAPACITY.md), [cutoff feasibility](../architecture/decisions/ADR-0010-media-authority.md) and [evidence ladder](../engineering/MEDIA_VALIDATION.md) · design review only |
+| 2.5D-2A / 2.5D-2A-R | [Product scope](../business/PRODUCT_STRATEGY.md), [service limits](../business/BUSINESS_MODEL.md), [cost methodology](../business/UNIT_ECONOMICS.md), [tenant isolation](../business/COMMERCIAL_ARCHITECTURE.md) and [validation](../business/CUSTOMER_VALIDATION.md) · documentation only |
 | 2 · remaining gates | Complete mailbox verification, recovery, organization identity, scheduling, templates, targeted and scheduled invitations, production enforcement of admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
 | 5 | Multilingual V1 and local effects. Publish per-task evidence and fallbacks before V1 |
 | 6 | Full browser IDE and collaboration. Gate execution separately on sandbox review |
 | 7 | Recruitment and specialized modes. Prove panel separation across rounds |
-| 8 | Required Together Assist. Independent review before desktop control and local stop tests before rollout |
+| 8 | Retired scope. Remote desktop viewing and control are permanently excluded. Stage numbering is retained for historical references |
 | 9 | Release qualification across modes. Validate 100 simultaneous real participants including the host for 40 minutes, accessibility, incident drills and hard spending controls |
 
 Review the [matrix](../product/FEATURE_MATRIX.md) at each gate. Do not represent a partial pilot as full product readiness.
+
+**Permanent exclusion.** Remote desktop viewing and control are outside Together Meet. Earlier Together Assist references in the [matrix](../product/FEATURE_MATRIX.md), [attended journey](../product/USER_JOURNEYS.md), [acceptance item 7](../product/ACCEPTANCE_CRITERIA.md) and [security documentation](../security/SECURITY_REQUIREMENTS.md) are historical, with no active implementation or release gate. Participant-selected screen sharing, collaborative editing and the full isolated browser IDE remain separate commitments.
+
+**Release evidence.** A 50-person exercise is a proposed pilot only. It cannot replace the 100-person, 40-minute release requirement or waive identity, admission, language, consent, accessibility, protected-media and operational gates. Follow the [measurement protocol](../business/CUSTOMER_VALIDATION.md) and [spending controls](../infrastructure/COST_ANALYSIS.md) before any public test.
 
 ## Product-wide UI/UX milestone · deferred
 
