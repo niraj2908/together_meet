@@ -1,5 +1,11 @@
 # Engineering progress
 
+## Stage 3A-R3 · 2026-12-31
+
+[Offline adaptive media](docs/reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) promotes the tested quality model into a pure browser-independent controller, adds synthetic codec round trips and compares fixed and adaptive traffic. No media grant, network experiment or Stage 3B clearance.
+
+The [hybrid lab](docs/engineering/OFFLINE_BROWSER_MATRIX.md) runs the same generated page in installed Chrome and macOS WebKit. Apple mobile devices are available for owner testing. Physical browser, low-end Android and independent egress qualification remain open.
+
 ## Stage 3A-R2 · 2026-12-31
 
 [Media qualification decision](docs/architecture/decisions/ADR-0012-media-qualification.md) compares maintained SFUs, independent enforcement and kernel scheduling. Prioritize offline codec traces and control timing. No network media clearance or production gate changes. Documentation and calculations only.

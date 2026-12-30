@@ -111,6 +111,8 @@ Relay load can concentrate on the busiest clients. Three Typical rooms simultane
 
 ## Endpoint minutes and layer demand
 
+[Offline adaptation comparison](../reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) integrates subscription ceilings over 40 minutes against this fixed Typical profile. Track withheld speech separately. Retain the original placement and relay reserves until achieved, delivered and billed traffic are independently measured.
+
 One Mbps sustained for one minute is 7.5 decimal MB. For one endpoint per person, SFU MB out per participant-minute = 7.5O/N. With changing attendance divide integrated bytes by actual participant-minutes. Track provider connection minutes separately. The columns are **modeled wire loads**, with no provider rounding or billing deductions. Monthly columns are GB of O alone for completed 40-minute hundred-person rooms.
 
 | 100-person profile | MB in / participant-min | MB out / participant-min | GB for 1 room | 10/month | 30/month | 100/month |

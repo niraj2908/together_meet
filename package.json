@@ -9,6 +9,9 @@
   "scripts": {
     "resources:check": "node tools/resources.ts",
     "resources:report": "node tools/resource-report.ts",
+    "lab:offline": "node --conditions=source tests/browser/lab.ts",
+    "lab:chromium": "node --conditions=source tests/browser/codecs.ts --hybrid",
+    "lab:webkit": "node --conditions=source tests/browser/webkit.ts",
     "dev": "node --conditions=source tools/watch.ts",
     "db:build": "sh tools/build-postgres.sh",
     "db:up": "node tools/database.ts up",

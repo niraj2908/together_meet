@@ -1,6 +1,8 @@
 # Media measurement and release gates
 
-Stage 2.4 experiment specification. **No media benchmark has run.** Values below are proposed acceptance thresholds, not published service objectives or measured vendor behavior. Calibrate on a separate pilot, publish changes with reasons and freeze the protocol before confirmation. Preserve [browser delivery budgets](PERFORMANCE_BUDGETS.md) and [real acceptance](../product/ACCEPTANCE_CRITERIA.md).
+Stage 2.4 experiment specification. **No network media benchmark has run.** Values below are proposed acceptance thresholds, not published service objectives or measured vendor behavior. Calibrate on a separate pilot, publish changes with reasons and freeze the protocol before confirmation. Preserve [browser delivery budgets](PERFORMANCE_BUDGETS.md) and [real acceptance](../product/ACCEPTANCE_CRITERIA.md).
+
+[Offline codec and trace results](../reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) count decoded frames and virtual speech markers. Exclude both from physical-device, WebRTC, encryption, intelligibility and customer success denominators. Record [portable lab](OFFLINE_BROWSER_MATRIX.md) results per browser, device and security context. Keep simulation and physical results separate.
 
 ## Evidence ladder
 

@@ -68,6 +68,8 @@ Apply [per-source wire pricing](../infrastructure/MEDIA_CAPACITY.md) independent
 
 [Stage 3A development tests](../../tests/media-preflight.test.ts) exercise independent direction ceilings, audio fit, loss, stalled telemetry, recovery and explicit stop against synthetic samples. A ceiling is permission to consider a layer only. No capture, codec negotiation, impairment or delivered-quality claim follows from the replay.
 
+[Stage 3A-R3](../reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) uses the same [quality thresholds](../../apps/web/src/media/quality.ts) from [Adaptive](../../apps/web/src/media/adaptive.ts) and the preflight tests. Use one instance per direction. Enable explicitly for a current generation and pass only permitted, already enabled demands on every decision. Stop on loss or withdrawal. Null means discard the plan. Pass fresh worst-stream observations in milliseconds, percentages and kbit/s, with null for unknown capacities. The caller must supply queue trends and qualified slot limits, discard obsolete results and revalidate before any action. A selected tile or speaker expresses demand only. No readiness, consent, timed handoff or credential is created here.
+
 ```text
 every 2 s, for each direction independently
   intersect authorized, requested and locally sustainable modes

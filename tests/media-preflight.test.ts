@@ -5,9 +5,10 @@ import {
   meetingDuration,
   reconnectEligibility,
 } from "../apps/api/src/domain/meeting-policy.ts";
+import { Direction, fitsSpeech, type Sample, wire } from "../apps/web/src/media/quality.ts";
 import { assess, budget, MiB, StorageError } from "../tools/resources.ts";
 import { invitation, ShadowPath } from "./media/lease.ts";
-import { cells, cohort, Direction, fitsSpeech, type Sample, typical, wire } from "./media/model.ts";
+import { cells, cohort, typical } from "./media/model.ts";
 
 const clock = (now: number, uncertainty = 0) => ({ now, uncertainty, continuous: true });
 const green: Sample = {

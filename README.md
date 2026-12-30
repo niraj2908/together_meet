@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 3A-R3](docs/reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) exercises directional quality limits, synthetic WebCodecs round trips and offline network models. The lab is separate from the application. Meetings still carry no media. Generate the portable synthetic lab with `pnpm lab:offline` and follow the [browser and device checklist](docs/engineering/OFFLINE_BROWSER_MATRIX.md).
+
 [Stage 3A-R2 decision](docs/architecture/decisions/ADR-0012-media-qualification.md) keeps development offline while forwarding and relay expiry remain unproven. No SFU has been selected for integration.
 
 [Stage 3A-R1](docs/reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) measured isolated loopback counter expiry and repeated the simultaneous control burst. The SFU forwarding gate remains closed.

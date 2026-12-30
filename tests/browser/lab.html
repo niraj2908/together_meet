@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'">
+<title>Together Meet · Offline media lab</title>
+<style>
+:root{color-scheme:light dark;font:100%/1.5 system-ui,sans-serif;--bg:#fcfbf7;--fg:#182d37;--accent:#065b79;--edge:#647b86;--warning:#963d13}
+@media(prefers-color-scheme:dark){:root{--bg:#171d23;--fg:#f1f6f9;--accent:#89e4dc;--edge:#98b2be;--warning:#ffbc94}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);margin:auto;max-width:44rem;padding:1rem;overflow-wrap:anywhere}
+h1,h2,p{margin:.5rem 0}h1{font-size:1.65rem}h2{font-size:1.18rem}
+section{border-top:1px solid var(--edge);margin-top:1rem;padding-top:.5rem}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;margin-block:.75rem}
+label,button{flex:1 1 11rem;min-width:0}
+button,select,textarea{font:inherit;background:var(--bg);color:inherit;min-height:46px;border:1px solid var(--edge);border-radius:.55rem;padding:.5rem;min-width:0}
+select,textarea{display:block;width:100%;max-width:100%;margin-top:.25rem}
+button{font-weight:600;cursor:pointer;color:var(--accent)}
+button:disabled{color:var(--edge);cursor:default}
+#run:enabled{background:var(--accent);color:var(--bg)}
+#stop:enabled{color:var(--warning)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#status{color:var(--accent);font-weight:600}
+textarea{font:1rem/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Together Meet · Offline lab</h1>
+<p>Synthetic inputs only. No camera, microphone, playback or uploads. Stop if the device feels hot or becomes slow.</p>
+<p id="support" role="status">Lab inactive. Open this file directly in a supported browser.</p>
+<section aria-labelledby="checks">
+<h2 id="checks">Local checks</h2>
+<div class="row">
+<label>Codec<select id="codec"><option value="opus">Opus · audio</option><option value="vp8">VP8</option><option value="vp09.00.40.08">VP9</option><option value="avc1.42E028">H.264</option><option value="av01.0.08M.08">AV1</option></select></label>
+<label>Video ceiling<select id="level" disabled><option value="0">180p · 10 fps</option><option value="1">360p · 15 fps</option><option value="2">720p · 24 fps</option><option value="3">1080p · 30 fps</option></select></label>
+</div>
+<div class="row"><button id="run" disabled aria-describedby="support">Run codec</button><button id="timing" disabled>Check frame timing</button><button id="trace" disabled>Replay A–F traces</button><button id="stop" disabled>Stop test</button></div>
+<p id="status" role="status" aria-atomic="true">Waiting for the local script.</p>
+<p id="layout"></p>
+</section>
+<section aria-labelledby="summary">
+<h2 id="summary">Local summary</h2>
+<label>Device observation<select id="pressure"><option value="unknown">Not assessed</option><option value="normal">No obvious pressure</option><option value="sluggish">Sluggish or reloaded</option><option value="warm">Warm · stop</option><option value="warning">System warning · stop</option></select></label>
+<p>Only the last 12 checks and coarse observations are kept in this tab. Review before copying. No images or sound.</p>
+<div class="row"><button id="export" disabled>Show report</button><button id="clear" disabled>Clear results</button></div>
+<label id="review" hidden>Summary JSON · select and copy manually<textarea id="report" rows="6" readonly spellcheck="false" autocomplete="off"></textarea></label>
+</section>
+</main>
+<script>__SCRIPT__</script>
+</body>
+</html>
