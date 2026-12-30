@@ -2,6 +2,8 @@
 
 ## Browser delivery
 
+[Stage 3A](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) kept the Stage 2.5F sign-in script total at 76,209 B gzip and initial static sum at 88,964 B. Test-only code contributes zero browser bytes. The eight-caller simultaneous control burst exceeded the 100 ms optional queue deadline. A paced trial passed. Keep simultaneous load, renewal slack and all media budgets open.
+
 Use decimal bytes for these starting targets. A regression needs attribution, a measured benefit and a plan to reduce the cost or revise the target with evidence.
 
 | Cold sign-in on the default path | Target | Measurement |

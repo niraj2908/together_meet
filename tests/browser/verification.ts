@@ -5,14 +5,14 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { diagnostics } from "../../tools/dev.ts";
+import { Database } from "../../apps/api/src/database/pool.ts";
 import { status } from "../../tools/cluster.ts";
+import { diagnostics } from "../../tools/dev.ts";
 import { checkSpace } from "../../tools/resources.ts";
 import { providerFixture } from "../provider-fixture.ts";
-import { Database } from "../../apps/api/src/database/pool.ts";
-import { transferSmoke } from "./transfer.ts";
 import { breakoutSmoke } from "./breakouts.ts";
 import { plannerSmoke } from "./planner.ts";
+import { transferSmoke } from "./transfer.ts";
 
 assert.ok(
   process.env.TM_DB_TEST === "isolated" && /^[a-f0-9]{16}$/.test(process.env.TM_DB_TRIAL ?? ""),
@@ -21,8 +21,10 @@ await status("test");
 const external = process.argv.includes("--external") ? providerFixture() : null;
 const passkeys = process.argv.includes("--passkeys");
 const transfer = process.argv.includes("--transfer");
+const guard = process.argv.includes("--control-only");
 const breakouts = process.argv.includes("--breakouts");
 const planner = process.argv.includes("--planner");
+assert.ok(!guard || transfer || breakouts);
 assert.ok(!planner || !(transfer || breakouts || external || passkeys));
 assert.ok(!(transfer || breakouts) || !(passkeys || external || (transfer && breakouts)));
 const lifecycle = passkeys || !!external || process.argv.includes("--lifecycle");
@@ -100,6 +102,11 @@ try {
     exceptionDetails?: unknown;
   };
   const pending = new Map<number, (response: { result: Result; error?: unknown }) => void>();
+  let requests = 0,
+    sockets = 0,
+    foreign = 0,
+    mediaAttempts = 0,
+    armed = 0;
   const writer = chrome.stdio[3],
     reader = chrome.stdio[4];
   assert.ok(reader && "setEncoding" in reader && writer && "write" in writer);
@@ -108,6 +115,23 @@ try {
     for (let end = buffer.indexOf("\0"); end >= 0; end = buffer.indexOf("\0")) {
       const message = JSON.parse(buffer.slice(0, end));
       buffer = buffer.slice(end + 1);
+      if (
+        guard &&
+        message.method === "Runtime.bindingCalled" &&
+        message.params.name === "labEvent"
+      ) {
+        if (message.params.payload === "ready") armed++;
+        else mediaAttempts++;
+      }
+      if (guard && message.method === "Network.requestWillBeSent") {
+        requests++;
+        const url = new URL(message.params.request.url);
+        if (url.protocol !== "data:" && url.origin !== origin) foreign++;
+      }
+      if (guard && message.method === "Network.webSocketCreated") {
+        sockets++;
+        if (new URL(message.params.url).origin !== origin.replace("http:", "ws:")) foreign++;
+      }
       pending.get(message.id)?.(message);
       pending.delete(message.id);
     }
@@ -214,7 +238,29 @@ try {
     const { targetId } = await cmd("Target.createTarget", { url: "about:blank", browserContextId });
     const id = (await cmd("Target.attachToTarget", { targetId, flatten: true })).sessionId;
     sessionId = id;
+    if (guard) {
+      await cmd("Page.enable");
+      await cmd("Network.enable");
+      await cmd("Runtime.enable");
+      await cmd("Runtime.addBinding", { name: "labEvent" });
+      await cmd("Page.addScriptToEvaluateOnNewDocument", {
+        source: `
+        const deny = () => { labEvent('blocked'); throw new Error('control only'); };
+        for(const name of ['RTCPeerConnection','webkitRTCPeerConnection']) {
+          if(name in window) Object.defineProperty(window,name,{value:function(){deny()}});
+        }
+        for(const owner of [navigator.mediaDevices, navigator]) {
+          for(const key of ['getUserMedia','webkitGetUserMedia','getDisplayMedia']){
+            if(owner && key in owner) Object.defineProperty(owner,key,{value:deny});
+          }
+        }
+        Object.defineProperty(window,'controlOnly',{value:true});
+        window.labEvent('ready');
+      `,
+      });
+    }
     await cmd("Page.navigate", { url: origin });
+    if (guard) await until("window.controlOnly === true", "control-only guard installation");
     return () => {
       sessionId = id;
     };
@@ -555,6 +601,10 @@ try {
     else if (breakouts) await breakoutSmoke({ context, cmd, view, until, enter, click, size });
     else if (transfer) await transferSmoke({ context, cmd, view, until, enter, click, size });
     else await identitySmoke();
+    if (guard) {
+      console.log("control-only Chrome", { armed, requests, sockets, foreign, mediaAttempts });
+      assert.ok(armed >= 3 && requests > 0 && foreign === 0 && mediaAttempts === 0);
+    }
   } finally {
     if (chrome.exitCode === null && chrome.signalCode === null)
       writer.write(`${JSON.stringify({ id: ++serial, method: "Browser.close" })}\0`);

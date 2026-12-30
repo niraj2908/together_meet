@@ -4,6 +4,8 @@ Stage 2.4 experiment specification. **No media benchmark has run.** Values below
 
 ## Evidence ladder
 
+[Stage 3A run and reproduction](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) covers development arithmetic, a read-only PostgreSQL comparison and instrumented control pages. The independent egress check stopped the trial before the first media cell. Preserve the failed burst in the denominator. Restart at the failed preflight after a reviewed enforcement change.
+
 Work in order under the [roadmap](../roadmap/IMPLEMENTATION_ROADMAP.md). These are future experiments with separate authorization. No new expenditure. Use existing hardware, [disk preflight](RESOURCE_STRATEGY.md), one heavy job at a time and synthetic media first. Missing equipment, consent or protected-mode support leaves the affected gate open.
 
 | Gate | Minimum experiment | Advance only when |

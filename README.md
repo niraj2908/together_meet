@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 3A](docs/reports/STAGE_03_A_MEDIA_PREFLIGHT.md) stopped before media transmission. The reviewed candidate lacks a demonstrated independent forwarding cutoff. Meetings remain control-only. Device preview stays local and optional.
+
 The [Stage 2.5F audit](docs/reports/STAGE_02_5F_ENGINEERING_AUDIT.md) covers the local control plane. Before using it, [migrate and verify through 0019](docs/engineering/DATABASE_DEVELOPMENT.md). Expired rooms no longer block eligible scheduled starts or co-host handoffs after reconciliation. Public release and media remain gated.
 
 [Stage 2.5E](docs/reports/STAGE_02_5E_SCHEDULING.md) adds **Meeting planner** for verified accounts. Schedule a local meeting, reuse a template or share a link as a local QR code. Targeted links work only for the selected verified account. No email is sent. Use **Check status** at the scheduled time to start. New local accounts remain unverified. The [isolated planner test](docs/engineering/TESTING_STRATEGY.md) uses synthetic verified identities.

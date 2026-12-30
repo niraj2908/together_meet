@@ -2,6 +2,8 @@
 
 Proposed 2026-12-22 for Niraj Kumar Singh. Refines [0002](ADR-0002-media-strategy.md). **Test a single-region SFU with mediasoup v3 first. No technology accepted or installed.** Compare self-hosted LiveKit on identical traces. Retain Janus VideoRoom as a fallback and the original Cloudflare comparison behind the [spending gate](../../infrastructure/COST_ANALYSIS.md). Require separate authorization for experiments.
 
+**Stage 3A disposition · 2026-12-30.** [Source qualification](../../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) stopped at the independent cutoff gate for stock mediasoup 3.40.0. Reject adoption of this configuration. Keep the topology comparison open. The score cannot override [ADR 0010](ADR-0010-media-authority.md). No competing stack trial or install.
+
 ## What the evidence supports
 
 Sources reviewed 2026-12-22. Product guidance describes behavior and planning ranges. It cannot identify a proprietary algorithm or predict our capacity.

@@ -66,6 +66,8 @@ Apply [per-source wire pricing](../infrastructure/MEDIA_CAPACITY.md) independent
 
 ### Controller sketch
 
+[Stage 3A development tests](../../tests/media-preflight.test.ts) exercise independent direction ceilings, audio fit, loss, stalled telemetry, recovery and explicit stop against synthetic samples. A ceiling is permission to consider a layer only. No capture, codec negotiation, impairment or delivered-quality claim follows from the replay.
+
 ```text
 every 2 s, for each direction independently
   intersect authorized, requested and locally sustainable modes

@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 3A · 2026-12-30
+
+[Isolated media preflight](docs/reports/STAGE_03_A_MEDIA_PREFLIGHT.md) exercised synthetic control sessions, membership and expiry. The owner authorized only a ₹0 isolated experiment despite open Stage 2 gates. A simultaneous eight-caller burst missed its queue deadline. Staggered calls drained. The final-egress safety gate blocked media before worker startup. No candidate adopted, no Stage 3B or public release clearance.
+
 ## Stage 2.5F · 2026-12-30
 
 [Independent Stage 2 audit](docs/reports/STAGE_02_5F_ENGINEERING_AUDIT.md) reproduced and fixed stale ownership blocking launch and transfer. Migrations 0018–0019 passed in isolation. Route-owned body limits, snapshot validation and suspended guest removal were exercised. All 178 automated tests passed. Public release remains blocked. Any isolated Stage 3A experiment requires separate approval and the documented prerequisites.

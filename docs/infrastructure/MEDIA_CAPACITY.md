@@ -129,6 +129,21 @@ Only five publishers have 720p demand. Suspending the other 15 top layers for 75
 
 ## Sizing and cost decisions
 
+### Stage 3A sensitivity, no packet samples
+
+[Reproducible model](../../tests/media/model.ts) using Typical above. For comparison only, assume both outgoing interfaces are charged independently at one abstract cost unit per GB. The last column assumes 95% workflow completion and the same traffic for each failed attempt. Vary actual overlap, abandonment and exemptions using the [accounting method](../business/UNIT_ECONOMICS.md). No tariff or validated conversion rate is implied.
+
+| N | Events/s | SFU GB | Relay GB | Units/person-minute | Units/40 min full overlap | Units/success |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1,078.125 | 0.955 | 1.234 | 0.02736 | 2.188 | 2.304 |
+| 5 | 3,018.75 | 3.308 | 1.415 | 0.02361 | 4.722 | 4.971 |
+| 10 | 6,037.5 | 6.659 | 2.829 | 0.02372 | 9.488 | 9.988 |
+| 25 | 15,093.75 | 16.714 | 7.073 | 0.02379 | 23.787 | 25.039 |
+| 50 | 30,187.5 | 33.473 | 14.145 | 0.02381 | 47.618 | 50.124 |
+| 100 | 60,375 | 66.989 | 28.291 | 0.02382 | 95.280 | 100.295 |
+
+The [trial](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) provided no measured CPU/event slope. At N=100 the sustained 0.60-core gate leaves (0.60−0.10) × 10⁶ / 60,375 ≈ 8.28 µs/event before additional repair. At 111,885.375 burst events/s the 0.85 ceiling allows about 6.70 µs. Include measured fixed load, spare placement, relay, database, support and failure costs before any commercial quote.
+
 - **Utilization.** Target ≤60% sustained CPU per worker and per-direction NIC, ≤70% memory. Divide demand by those fractions before rounding up. Typical 100 barely fits the baseline steady estimate. The sensitivity gates above govern admission. At 60,375 events/s, only 8.28 µs/event remain after fixed CPU. Doubling the assumed cost to 16 µs raises S to 1.066 cores. One [mediasoup router](https://mediasoup.org/documentation/v3/scalability/) cannot borrow the next core. Stress 100 alone would exceed both one worker and a gigabit egress link. Reject unsafe placements. Test smaller layouts, router partitioning or another candidate before committing.
 - **Concurrent rooms.** With C identical independent rooms multiply totals by C, add other workloads, then reserve failure capacity. Three typical hundreds give 664.57/669.89 Mbps SFU, 282.91 Mbps relay egress, 200.97 GB SFU output, 12,000 participant minutes, 1.749 SFU and 0.295 TURN busy cores. Allow at least three separate SFU workers plus one spare of equal size on a different failure domain. Budget ~1,194 MiB SFU and 180 MiB TURN working memory before margins and spare. Use per-node placement checks. One shared 1 Gbps NIC already fails the 60% target.
 - **Forks to test.** All 100 speaking creates 9,900 audio deliveries, 891 Mbps alone under stress assumptions. Unrestricted 99-way 1080p reception would add 34,031.25 Mbps of video at h = 1.25. Never schedule that fan-out. Model a future shared screen by adding publisher layers and actual receivers and displacing a tile where possible. Add every companion as an endpoint, even when it costs no seat.
