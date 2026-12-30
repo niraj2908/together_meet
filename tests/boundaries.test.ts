@@ -6,7 +6,7 @@ import { parseSync, Visitor } from "vite";
 
 const packages = {
   "packages/contracts": [],
-  "apps/web": ["@together/contracts", "react", "react-dom"],
+  "apps/web": ["@together/contracts", "qr", "react", "react-dom"],
   "apps/api": ["@simplewebauthn/server", "@together/contracts", "fastify", "jose", "pg"],
 };
 test("runtime dependencies, literal imports and re-exports respect workspace boundaries", () => {
@@ -21,6 +21,7 @@ test("runtime dependencies, literal imports and re-exports respect workspace bou
       const { program, errors } = parseSync(file, readFileSync(path, "utf8"));
       assert.deepEqual(errors, []);
       const names: string[] = [];
+      const dynamic = new Set<string>();
       new Visitor({
         ImportDeclaration(node) {
           names.push(node.source.value);
@@ -32,12 +33,18 @@ test("runtime dependencies, literal imports and re-exports respect workspace bou
           if (node.source) names.push(node.source.value);
         },
         ImportExpression({ source }) {
-          if (source.type === "Literal" && typeof source.value === "string")
+          if (source.type === "Literal" && typeof source.value === "string") {
+            dynamic.add(source.value);
             names.push(source.value);
-          else assert.equal(path, resolve("apps/web/src/hot.ts"), "Unexpected computed import");
+          } else assert.equal(path, resolve("apps/web/src/hot.ts"), "Unexpected computed import");
         },
       }).visit(program);
       for (const name of names) {
+        if (name === "qr" || name.startsWith("qr/")) {
+          assert.equal(name, "qr");
+          assert.equal(path, resolve("apps/web/src/invitation-qr.tsx"));
+          assert.ok(dynamic.has(name));
+        }
         if (name.startsWith("@simplewebauthn/"))
           assert.equal(path, resolve("apps/api/src/passkeys.ts"));
         if (name === "jose" || name.startsWith("jose/"))

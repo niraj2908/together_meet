@@ -26,6 +26,7 @@ import { control } from "../../apps/api/src/database/control.ts";
 import { controlTests } from "./control.ts";
 import { breakoutTests } from "./breakouts.ts";
 import { continuityTests } from "./continuity.ts";
+import { plannerTests } from "./planner.ts";
 import { instantTests } from "./instant.ts";
 import { lifecycleTests, restoreCases } from "./lifecycle.ts";
 import { externalTests } from "./external.ts";
@@ -724,6 +725,7 @@ test("isolated PostgreSQL persistence trial", { timeout: 90000 }, async (t) => {
   try {
     await breakoutTests(t, supervisor, runtime);
     await continuityTests(t, supervisor, runtime);
+    await plannerTests(t, supervisor, runtime);
     assert.equal(supervisor.busy + runtime.busy, 0);
   } finally {
     await Promise.all([supervisor.close(), runtime.close()]);

@@ -24,6 +24,7 @@ export function meetingBrowser({ context, cmd, view, until, enter, click, size }
     await click(".primary");
     await until("document.querySelector('.newMeeting')", "signed-in home");
     return Object.assign(activate, {
+      email: user.email,
       age: async (ms: number) => {
         // Age only this synthetic principal. The normal device trigger clips
         // the binding to the new simulated idle cutoff.

@@ -36,6 +36,8 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 2.5D-3](../reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) measures 75,859 B entry JS (+93), 88,580 B initial static (+93) and 13,038 B deferred meetings (+970), gzip. The cookie serialization and lazy confirmation UI use existing watch updates. Budget two issuer queries for idle renewal or three with password proof, plus a fresh room read. No per-device timer or new polling loop.
 
+[Stage 2.5E](../reports/STAGE_02_5E_SCHEDULING.md) measures 76,206 B initial JS (+347 including 232 B of shared runtime), 88,960 B initial static (+380) and 13,928 B lazy meetings (+890). The extra import and owner controls keep the 5,726 B planner JS, 476 B planner CSS and 6,282 B QR encoder off the initial path. Load QR only on request. Watch the extra shared-runtime fetch under constrained links. These gzip sums exclude headers and API traffic.
+
 ## Media qualification
 
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.

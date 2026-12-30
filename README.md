@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 2.5E](docs/reports/STAGE_02_5E_SCHEDULING.md) adds **Meeting planner** for verified accounts. Schedule a local meeting, reuse a template or share a link as a local QR code. Targeted links work only for the selected verified account. No email is sent. Use **Check status** at the scheduled time to start. Apply [migration 0017](docs/engineering/DATABASE_DEVELOPMENT.md) before running this version. New local accounts remain unverified. The [isolated planner test](docs/engineering/TESTING_STRATEGY.md) uses synthetic verified identities.
+
 [Stage 2.5D-3](docs/reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) adds **Stay signed in** when the account idle limit would interrupt a meeting. **Confirm password** in Meeting details refreshes eligibility for co-host or ownership changes. Both actions keep the current seat and group. Guests and restricted hosts still need their separate **Stay in meeting** check. Apply [migration 0016](docs/engineering/DATABASE_DEVELOPMENT.md) before using the updated API.
 
 [Stage 2.5D-2B](docs/reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) adds local breakout rooms. A verified host can create groups, assign attendees individually or distribute the unassigned attendees, then close one or all rooms. Attendees choose **Enter room** or **Return to main room**. The shared main roster is visible before assignment and after return. Use non-sensitive names. Only the host has an assignment overview. Try the [isolated Chrome workflow](docs/engineering/TESTING_STRATEGY.md) with synthetic verified identities. Audio and video remain unavailable.

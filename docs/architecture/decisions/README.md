@@ -23,3 +23,7 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 
 - [0009 · SFU comparison and first prototype](ADR-0009-media-pilot.md)
 - [0010 · Signaling, media authority and cutoff](ADR-0010-media-authority.md)
+
+## Stage 2.5E · implemented locally
+
+- [0011 · Scheduling and invitation scope](ADR-0011-scheduling.md)

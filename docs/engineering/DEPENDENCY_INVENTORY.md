@@ -1,5 +1,9 @@
 # Dependency inventory
 
+## Stage 2.5E · 2026-12-29
+
+The web workspace pins [qr 0.7.2](https://registry.npmjs.org/qr/0.7.2) from [Paul Miller](https://github.com/paulmillr/qr). Native canvas draws pixels but supplies no QR encoder. This ESM package requires Node ≥20.19, adds no transitive packages, peers or install hooks, and declares MIT OR Apache-2.0. Retain the [MIT notice](../../apps/web/public/qr-LICENSE.txt) with distributions. Registry unpacked size 539,239 bytes. Integrity pinned in the root lockfile. Only the encoder loads on explicit display. The decoder runs in the isolated test harness. Recheck maintenance, advisories and scanner interoperability before release.
+
 ## Stage 2.5C-2 · 2026-12-23
 
 The API pins [@simplewebauthn/server 14.2.1](https://registry.npmjs.org/@simplewebauthn/server/14.2.1) by iamkale ([upstream](https://github.com/MasterKale/SimpleWebAuthn)), released December 15 following 14.2.0 on December 8. Node ≥22, tested on Node 26.15.1. Registry SHA-512 matched the lock. The server uses Node Web Crypto and pure JS dependencies. No native binary, install lifecycle, optional or peer dependency in this graph. Its transitive X.509 declarations use [Node Web Crypto aliases](../../apps/api/src/webcrypto.d.ts) to keep the API free of DOM globals.

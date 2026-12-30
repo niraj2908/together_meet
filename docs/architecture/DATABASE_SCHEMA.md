@@ -7,6 +7,8 @@ erDiagram
     ACCOUNT o|--o{ MEMBER : identifies
     ACCOUNT ||--o{ ACCOUNT_SESSION : authenticates
     ACCOUNT ||--o| EMAIL_IDENTITY : identifies
+    EMAIL_IDENTITY ||--o{ BLUEPRINT : owns
+    ACCOUNT_SESSION ||--o{ PLAN_RECEIPT : deduplicates
     EMAIL_IDENTITY ||--o| EMAIL_CHALLENGE : challenges
     EMAIL_IDENTITY ||--o{ RECOVERY_CHALLENGE : "live and staged"
     ACCOUNT o|--o| ACCOUNT_FENCE : "survives deletion"
@@ -91,6 +93,12 @@ Control extends `tm.member` with a public UUID alias, original queue limit, last
 [0015](../../apps/api/migrations/0015_breakouts.sql) stores only live children in `tm.breakout`. A root-scoped random UUID, unique slot 1–20 and unique normalized title identify each room. The composite foreign key from `tm.member(room,breakout)` prevents cross-meeting assignment. One nullable reference and `inside` encode main, pending or entered on the existing seat. Only connected or reconnecting guests and ordinary members can hold a reference. No separate admission, child clock or attendance log exists.
 
 The partial assignment index supports group updates and cleanup. Moving or renaming advances membership revisions. State transitions clear invalid assignments. Closing detaches members in one update before deleting child rows. The foreign key also clears references on child deletion. Root closure and expiry retire groups under the parent lock, with the existing maintenance pass covering idle rooms. See [transition rules](MEETING_LIFECYCLE.md).
+
+## Scheduled roots
+
+[0017](../../apps/api/migrations/0017_planning.sql) extends the existing root with a UTC millisecond instant, zone and private title. A partial index orders upcoming roots by creator, instant and reference. The live uniqueness index covers instant rooms and launched schedules. The unbound owner device cannot exercise session authority. Launch binds the current device session, advances its epoch and allocates the host seat in one transaction.
+
+`tm.blueprint` stores only owner, reference, version, title, wall time and zone. `tm.plan_receipt` fences writes per session and UUID until session cleanup. A duplicate returns `replayed`. Refresh to reconcile, then rotate if a returned secret was lost. `tm.share` has separate live uniqueness for general and per-recipient links. Code replacement tracks its own issuance time. [ADR-0011](decisions/ADR-0011-scheduling.md) records the bounds and recovery limitations.
 
 ## Meeting continuity
 

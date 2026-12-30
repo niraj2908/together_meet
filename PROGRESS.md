@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5E · 2026-12-29
+
+[Scheduling, templates and secure invitations](docs/reports/STAGE_02_5E_SCHEDULING.md) passed isolated migration 0017, 176 automated tests and a two-context Chrome run with local QR decoding, offline recovery and a real scheduled start. No development database changes or email delivery. Hosted durability, recipient delivery, time-zone interoperability and retention enforcement remain open.
+
 ## Stage 2.5D-3 · 2026-12-28
 
 [In-room session continuity](docs/reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) separates explicit idle rotation from five-minute room password proof. Isolated migration 0016, 167 automated tests and Chrome transfer and breakout workflows passed. The 40-minute clock was simulated. Physical sleep, elapsed-time operation and cross-process revocation remain open.

@@ -1,5 +1,7 @@
 # Testing strategy
 
+For scheduling, run `pnpm check` and the [guarded trial](DATABASE_DEVELOPMENT.md). In the same isolated shell with the trial still running, run `pnpm resources:check browser` then `node --conditions=source tests/browser/verification.ts --planner`. Chrome uses loopback port 5225, independent synthetic identities, a canvas pixel decode and simulated interruption. No mailbox, camera, external QR endpoint or access to development accounts is required. Stop the owned trial afterward.
+
 Official guides reviewed 2026-12-18. The Stage 0 comparison below preceded the selection of Node’s test runner.
 
 | Layer | Candidate and reason | Representative evidence |

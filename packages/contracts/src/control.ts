@@ -73,6 +73,7 @@ export type Snapshot = {
   people: Person[];
   count: number;
   codeUntil: number | null;
+  audience?: "general" | "target";
   outcome: string;
 };
 const endings = ["left", "withdrawn", "rejected", "removed", "ended", "expired"] as const;
@@ -261,6 +262,7 @@ export function controlResult(x: unknown): x is ControlResult {
       "people",
       "count",
       "codeUntil",
+      ...(Object.hasOwn(x, "audience") ? ["audience"] : []),
       "outcome",
     ) ||
     !isReference(x.room) ||
@@ -283,6 +285,13 @@ export function controlResult(x: unknown): x is ControlResult {
     x.people.length > 200 ||
     !x.people.every(person) ||
     new Set(x.people.map((p) => p.id)).size !== x.people.length
+  )
+    return false;
+  if (
+    Object.hasOwn(x, "audience") &&
+    ((x.role !== "host" && x.role !== "anonymousHost") ||
+      (x.audience !== "general" &&
+        !(x.audience === "target" && x.role === "host" && x.codeUntil === null)))
   )
     return false;
   const active = x.people.filter((p) => p.state === "connected" || p.state === "reconnecting");

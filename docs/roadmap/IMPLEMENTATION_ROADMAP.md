@@ -20,7 +20,8 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 2.5D-2A / 2.5D-2A-R | [Product scope](../business/PRODUCT_STRATEGY.md), [service limits](../business/BUSINESS_MODEL.md), [cost methodology](../business/UNIT_ECONOMICS.md), [tenant isolation](../business/COMMERCIAL_ARCHITECTURE.md) and [validation](../business/CUSTOMER_VALIDATION.md) · documentation only |
 | 2.5D-2B | [Local breakout rooms](../reports/STAGE_02_5D_2B_BREAKOUT_ROOMS.md) · verified organizer, individual and batch assignment, scoped roster, explicit entry, return and handoff. Production delivery and media gates remain open |
 | 2.5D-3 | [In-room renewal](../reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) · local idle rotation, scoped delegation proof and controlled 40-minute timeline. Elapsed-time and distributed failure gates remain |
-| 2 · remaining gates | Complete mailbox verification, recovery, organization identity, scheduling, templates, targeted and scheduled invitations, production enforcement of admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
+| 2.5E | [Local scheduling](../reports/STAGE_02_5E_SCHEDULING.md) · reusable templates, scoped invitations, first-party QR, lobby windows and atomic launch |
+| 2 · remaining gates | Complete mailbox verification, recovery, organization identity, production scheduling and template recovery, time-zone compatibility, invitation delivery and abuse controls, production enforcement of admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
 | 5 | Multilingual V1 and local effects. Publish per-task evidence and fallbacks before V1 |

@@ -15,6 +15,19 @@ import { BrandBar, Feedback, Icon, call } from "./account-ui.tsx";
 
 import { useLive, sendControl } from "./live.ts";
 import { Participants, Remaining, time } from "./participants.tsx";
+import { InvitationQR } from "./invitation-qr.tsx";
+const Planner = lazy(() =>
+  import("./planner.tsx").catch(() => ({
+    default: ({ close }: { close: () => void }) => (
+      <div role="alert">
+        Planner unavailable. Reload to retry.{" "}
+        <button type="button" onClick={close}>
+          Dismiss
+        </button>
+      </div>
+    ),
+  })),
+);
 const DevicePreview = lazy(() =>
   import("./device-preview.tsx").catch(() => ({
     default: ({ close }: { close: () => void }) => (
@@ -152,6 +165,7 @@ function Share({ invite, host }: { invite: Invitation; host: Snapshot }) {
         <Icon name="copy" />
         Copy invitation text
       </button>
+      <InvitationQR link={link} />
       {manual && (
         <label>
           Automatic copy unavailable. Select and copy manually.
@@ -226,7 +240,7 @@ function ConfirmMeeting({
         </>
       ) : (
         <p>
-          {mode === "end" ? "This closes the room for everyone. " : ""}The current link and code
+          {mode === "end" ? "This closes the room for everyone. " : ""}All current links and codes
           will stop working and pending requests will be cancelled.
         </p>
       )}
@@ -274,6 +288,7 @@ export default function Meetings({
   const [text, setText] = useState(invitation ? `${location.origin}/join#${invitation}` : "");
   const [error, setError] = useState(invitation === "" ? invalid : "");
   const [dialog, setDialog] = useState<Confirm | null>(null);
+  const [planning, setPlanning] = useState<string | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [offline, setOffline] = useState(false);
 
@@ -284,7 +299,11 @@ export default function Meetings({
   const restricted = anonymous || !auth.verified;
   const host = view && (view.role === "host" || view.role === "anonymousHost") ? view : null;
   const active = view?.status === "connected";
-  const sharing = host?.codeUntil != null;
+  const sharing = !!host?.audience || host?.codeUntil != null;
+  const plannerContext = !view ? "agenda" : host?.role === "host" ? host.room : null;
+  useEffect(() => {
+    if (planning !== plannerContext || live.lost || offline || settingsOpen) setPlanning(null);
+  }, [planning, plannerContext, live.lost, offline, settingsOpen]);
   const pending = busy !== null || signingOut || live.working;
   const opened = !!view;
   const attendee = opened && !host;
@@ -420,7 +439,9 @@ export default function Meetings({
     <div className="sharing">
       <p className="context">
         <Icon name="link" />
-        Local only. Guests and members on this machine can request entry.
+        {host.audience === "target"
+          ? "Local only. Targeted links require the designated verified account."
+          : "Local only. Guests and members on this machine can request entry."}
       </p>
       {invite && invite.codeUntil === host.codeUntil && !offline && !live.lost ? (
         <Share key={invite.reference} invite={invite} host={host} />
@@ -438,14 +459,26 @@ export default function Meetings({
             Start meeting
           </button>
         )}
-        <button
-          type="button"
-          className={active && !sharing ? "primary" : "outline"}
-          disabled={pending || offline || live.lost}
-          onClick={() => (sharing ? startDialog("invite") : ownerAction("invite"))}
-        >
-          {sharing ? "Replace invitation" : "Create invitation"}
-        </button>
+        {host.audience !== "target" && (
+          <button
+            type="button"
+            className={active && !sharing ? "primary" : "outline"}
+            disabled={pending || offline || live.lost}
+            onClick={() => (sharing ? startDialog("invite") : ownerAction("invite"))}
+          >
+            {sharing ? "Replace invitation" : "Create invitation"}
+          </button>
+        )}
+        {host.role === "host" && !restricted && !host.locked && host.audience !== "general" && (
+          <button
+            className="outline"
+            type="button"
+            disabled={pending || offline || live.lost}
+            onClick={() => setPlanning(host.room)}
+          >
+            Targeted invitations
+          </button>
+        )}
       </div>
       <div className="meetActions">
         {sharing && (
@@ -455,7 +488,7 @@ export default function Meetings({
             disabled={pending || offline || live.lost}
             onClick={() => startDialog("revoke")}
           >
-            Revoke invitation
+            {host.audience === "target" ? "Revoke all invitations" : "Revoke invitation"}
           </button>
         )}
         <button
@@ -621,6 +654,16 @@ export default function Meetings({
                     {busy === "create" || busy === "restricted" ? "Creating lobby…" : "New meeting"}
                   </button>
                 )}
+                {!restricted && !guestEntry && (
+                  <button
+                    type="button"
+                    className="textAction"
+                    disabled={pending || offline || live.lost}
+                    onClick={() => setPlanning("agenda")}
+                  >
+                    Meeting planner
+                  </button>
+                )}
                 {(!anonymous || guestEntry) && (
                   <form
                     className="joinForm"
@@ -703,7 +746,7 @@ export default function Meetings({
                     <Icon name="shield" />
                     {anonymous
                       ? "Restricted host · One room on this browser."
-                      : "Email unverified. Hosting uses a separate, restricted identity."}
+                      : "Email unverified. Hosting uses a separate, restricted identity. Scheduling requires verification."}
                   </p>
                 )}
               </>
@@ -784,6 +827,26 @@ export default function Meetings({
           <img className="meetArt" src={new URL("./tide.svg", import.meta.url).href} alt="" />
         </main>
       )}
+      {planning &&
+        planning === plannerContext &&
+        !restricted &&
+        !offline &&
+        !live.lost &&
+        !settingsOpen &&
+        !signingOut && (
+          <Suspense fallback={<span role="status">Opening planner…</span>}>
+            <Planner
+              csrf={auth.csrf}
+              live={host}
+              expire={refresh}
+              close={() => setPlanning(null)}
+              start={(room) => {
+                setPlanning(null);
+                live.open(room);
+              }}
+            />
+          </Suspense>
+        )}
       {dialog && (dialog === "new" || host) && (
         <ConfirmMeeting
           mode={dialog}

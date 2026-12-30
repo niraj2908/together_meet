@@ -1,0 +1,60 @@
+.securityDialog.planner {
+  width: min(35rem, calc(100% - 2rem));
+  overflow-wrap: anywhere;
+}
+.planner .dialogTitle {
+  justify-content: space-between;
+}
+.planner fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.planner :is(form, section, .planRow, .roomButtons, .delivery) {
+  margin-block: 1rem;
+}
+.planner :is(input, select, .planRow) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control);
+  border: var(--border);
+  color: var(--ink);
+  padding: 0.6rem;
+  border-radius: 0.7rem;
+  font: inherit;
+  text-align: start;
+  background: var(--field);
+}
+.planner :is(label, .planRow, .planRow span) {
+  display: block;
+  margin-block: 0.7rem;
+}
+.planner :is(input, select) {
+  display: block;
+  margin-top: 0.25rem;
+}
+.planner :is(.planRow span, p:not(.authError)) {
+  color: var(--hint);
+  line-height: 1.5;
+}
+.planner .stop {
+  color: var(--danger);
+}
+.planner .roomButtons button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.planner .delivery {
+  border-block: var(--border);
+  padding-block: 1rem;
+}
+.planner .code {
+  display: block;
+}
+.planner canvas:not([hidden]),
+.shareBox canvas:not([hidden]) {
+  display: block;
+  margin: auto;
+}

@@ -4,6 +4,8 @@ import {
   controlPath,
   controls,
   meetingActions,
+  planActions,
+  plannerPath,
   meetingPath,
   securityActions,
   verificationActions,
@@ -64,6 +66,7 @@ export function createApp(auth?: LocalAuth) {
       request.method === "POST" &&
       (controls.some((name) => request.routeOptions.url === controlPath + name) ||
         meetingActions.some((name) => request.routeOptions.url === meetingPath + name) ||
+        planActions.some((name) => request.routeOptions.url === plannerPath + name) ||
         [
           "register",
           "login",

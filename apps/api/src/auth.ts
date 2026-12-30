@@ -6,6 +6,9 @@ import {
   controlInput,
   meetingRenewal,
   meetingActions,
+  plannerPath,
+  planActions,
+  planInput,
   meetingPath,
   meetingInput,
   isAuthResult,
@@ -44,6 +47,7 @@ import type { Adapters } from "./providers.ts";
 import { DatabaseError, type Environment } from "./database/config.ts";
 import { control } from "./database/control.ts";
 import { renewMeeting } from "./database/continuity.ts";
+import { plan } from "./database/planner.ts";
 import { RecoveryDispatch, resetPassword } from "./recovery.ts";
 import { verification, type OfflineDelivery } from "./verification.ts";
 import { Updates, eventFor } from "./updates.ts";
@@ -276,18 +280,20 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
             null,
             parse(
               body,
-              _req.routeOptions.url === `${prefix}/meeting-renew`
-                ? 5
-                : _req.routeOptions.url === `${controlPath}group-assign`
-                  ? 7
-                  : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
-                    ? 6
-                    : _req.routeOptions.url === `${prefix}/email-confirm` ||
-                        _req.routeOptions.url === `${prefix}/reset-password` ||
-                        _req.routeOptions.url === `${prefix}/external-link` ||
-                        _req.routeOptions.url === `${prefix}/external-unlink`
-                      ? 3
-                      : 2,
+              _req.url.startsWith(plannerPath)
+                ? 8
+                : _req.routeOptions.url === `${prefix}/meeting-renew`
+                  ? 5
+                  : _req.routeOptions.url === `${controlPath}group-assign`
+                    ? 7
+                    : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
+                      ? 6
+                      : _req.routeOptions.url === `${prefix}/email-confirm` ||
+                          _req.routeOptions.url === `${prefix}/reset-password` ||
+                          _req.routeOptions.url === `${prefix}/external-link` ||
+                          _req.routeOptions.url === `${prefix}/external-unlink`
+                        ? 3
+                        : 2,
             ),
           );
         } catch {
@@ -335,7 +341,10 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         h["content-encoding"] !== undefined
       )
         return send(reply, 415, { error: "invalid_type" });
-      if (Number(h["content-length"] ?? 0) > (req.url.startsWith(meetingPath) ? 512 : limit))
+      if (
+        Number(h["content-length"] ?? 0) >
+        (req.url.startsWith(plannerPath) ? 2048 : req.url.startsWith(meetingPath) ? 512 : limit)
+      )
         return send(reply, 413, { error: "body_too_large" });
       const sid = readCookie(req, cookies.sid);
       const authenticated = req.url.startsWith(meetingPath)
@@ -449,6 +458,40 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     const creates = budget();
     const joins = budget();
     const invitations = budget();
+    const planning = budget(60, 400);
+    for (const op of planActions) {
+      routes.post(plannerPath + op, { bodyLimit: 2048 }, async (req, reply) => {
+        const sid = readCookie(req, cookies.sid);
+        const handle = SessionHandle.parse(sid);
+        if (!handle || !sid) return send(reply, 401, { error: "expired" });
+        const input = req.body;
+        if (
+          !planning(sid, performance.now()) ||
+          (["publish", "code", "target"].includes(op) && !invitations(sid, performance.now())) ||
+          (op === "schedule" && !creates(sid, performance.now()))
+        )
+          return send(reply, 429, { error: "limited" });
+        if (!planInput(op, input)) return send(reply, 400, { error: "bad_request" });
+        runtime ??= new Database(options.environment);
+        const result = await plan(runtime, handle, op, input);
+        if ("error" in result)
+          return reply
+            .code(
+              result.error === "limited"
+                ? 429
+                : result.error === "expired"
+                  ? 401
+                  : result.error === "unavailable_item"
+                    ? 404
+                    : result.error === "bad_request" || result.error === "invalid_time"
+                      ? 400
+                      : 409,
+            )
+            .send(result);
+        if (input.id && op !== "inspect" && input.id.length === 32) updates.notify(input.id);
+        return reply.send(result);
+      });
+    }
     for (const action of meetingActions) {
       routes.post(meetingPath + action, { bodyLimit: 512 }, async (req, reply) => {
         if (!meetingInput(action, req.body)) return send(reply, 400, { error: "bad_request" });

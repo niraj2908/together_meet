@@ -4,6 +4,8 @@ This is a proposed engineering protocol. It defines evidence a reviewer can repr
 
 ## Test paths
 
+Have a recruiter create an interview, issue one targeted link and cancel a pending request by cancelling the booking. Have an educator reuse a template, issue a general link and rotate its short code. Check whether users distinguish local copying from email delivery, correctly identify daylight-saving ambiguities and recover after interruption. Track organizer actions, time and failures without addresses or links. [Automated timings](../reports/STAGE_02_5E_SCHEDULING.md) establish reproducibility only. Human effort and demand remain unmeasured.
+
 Use isolated synthetic identities, invented tasks and disposable rooms for engineering checks. Never use personal credentials, private repositories or real applicant records. Any research with people needs separate authorization, informed participation, an accessible alternative and a way to withdraw.
 
 | Exercise | Observe | Failure condition |

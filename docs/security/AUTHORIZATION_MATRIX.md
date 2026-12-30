@@ -21,6 +21,8 @@ Stage 2.0 design. Default deny. The [backend policy](../../apps/api/src/domain/m
 | Action | Eligible actor | Further conditions |
 | --- | --- | --- |
 | Create meeting | Verified account or restricted anonymous creator | Quota and abuse checks. Anonymous creation binds one instant room |
+| Schedule, inspect, reschedule, cancel, launch or reuse templates | Verified account, own resources only | Fresh server checks of session, ownership, time and mutation revision. Launch binds the session. Pending bookings confer no live authority |
+| Issue targeted invitation | Verified registered owner | Pending booking or current bound host device. Requires verified recipient at redemption. No guest, short code or general link alongside it |
 | Join meeting | Owner at start, otherwise eligible account or guest | Request only through [invitation checks](SESSION_SECURITY.md). Enforce [admission and limits](../architecture/MEETING_LIFECYCLE.md) before entry |
 | Admit participant | Moderator | Host present, current waiting request, open room and valid invitation. Reserve capacity atomically before redemption |
 | Reject participant | Moderator | Pending request in same room. Retire hold if any |
