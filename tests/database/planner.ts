@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { TestContext } from "node:test";
+import { instant } from "../../apps/api/src/database/instant.ts";
+import { executePlan, plan } from "../../apps/api/src/database/planner.ts";
+import { type Connection, Database } from "../../apps/api/src/database/pool.ts";
+import { sessions } from "../../apps/api/src/database/sessions.ts";
 import {
   localMinute,
   type Plan,
   type PlanAction,
   type PlanInput,
 } from "../../packages/contracts/src/index.ts";
-import { executePlan, plan } from "../../apps/api/src/database/planner.ts";
-import { instant } from "../../apps/api/src/database/instant.ts";
-import { Database, type Connection } from "../../apps/api/src/database/pool.ts";
-import { sessions } from "../../apps/api/src/database/sessions.ts";
 import { controlFixtures, snapshot } from "./control.ts";
-import { fixture, erase } from "./lifecycle.ts";
 import { contend, sql } from "./fixtures.ts";
+import { erase, fixture } from "./lifecycle.ts";
 
 const key = () => ({ key: randomUUID() });
 const details = (at: number) => ({
@@ -66,6 +66,48 @@ export async function plannerTests(t: TestContext, admin: Database, db: Database
   const transaction = (a: User, action: PlanAction, p: PlanInput) => (c: Connection) =>
     executePlan(c, a.account, action, p);
   try {
+    await t.test(
+      "planner: an unobserved abandoned room stops blocking launch at contact expiry",
+      async () => {
+        const a = await user();
+        const booking = await prepare(a);
+        const old = await controlFixtures(admin, db).setup(a);
+        const launch = transaction(a, "launch", change(booking));
+        // A concurrent action owns the prior root. Do not wait out of order,
+        // close it from a stale read or reserve the new slot prematurely.
+        let contended: unknown;
+        await admin.transaction(async (other) => {
+          await other.query("SELECT id FROM tm.room WHERE public_ref=$1 FOR UPDATE", [old.room]);
+          await freeze(booking.at, async (c) => {
+            contended = await launch(c);
+          });
+        });
+        assert.deepEqual(contended, { error: "stale" });
+        // The previous host has not refreshed or run maintenance. Simulate a
+        // final contact on either side of the server's exact 60-second cutoff.
+        for (const gap of [59999, 60000]) {
+          let outcome: unknown;
+          let active: unknown;
+          await freeze(booking.at, async (c) => {
+            await c.query("UPDATE tm.room SET seen=$2, observed=$2 WHERE public_ref=$1", [
+              old.room,
+              booking.at - gap,
+            ]);
+            outcome = await launch(c);
+            const { rows } = await c.query(
+              "SELECT public_ref FROM tm.room WHERE creator=sha256(uuid_send($1::uuid)) AND closed_ms IS NULL AND started IS NOT NULL",
+              [a.id],
+            );
+            active = rows;
+          });
+          assert.deepEqual(
+            outcome,
+            gap < 60000 ? { error: "occupied" } : { kind: "started", room: booking.id },
+          );
+          assert.deepEqual(active, [{ public_ref: gap < 60000 ? old.room : booking.id }]);
+        }
+      },
+    );
     await t.test(
       "planner: exact origin, CSRF, bounded JSON, server identity and no-store",
       async () => {

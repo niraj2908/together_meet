@@ -115,6 +115,7 @@ async function main() {
             AND NOT has_function_privilege('tm.root_control(text,bytea,bytea,bytea,bytea,text,integer,integer,uuid,integer,uuid)','EXECUTE')
             AND NOT has_function_privilege('tm.change_breakout(tm.room,tm.member,text,uuid,text,uuid,integer)','EXECUTE')
             AND NOT has_function_privilege('tm.original_instant(text,bytea,bytea,bytea,text,uuid,integer,bytea,bytea)','EXECUTE')
+            AND NOT has_function_privilege('tm.plan_action(bytea,text,jsonb,text,bytea,bytea)','EXECUTE')
             AND CASE WHEN current_user='tm_runtime' THEN
             NOT has_function_privilege('tm.continue_meeting(bytea,bytea,text,uuid,integer,integer,bytea,bytea)','EXECUTE') AND
             has_function_privilege('tm.planner(bytea,text,jsonb,text,bytea,bytea)','EXECUTE') AND

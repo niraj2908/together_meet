@@ -13,7 +13,7 @@ import {
 } from "../../apps/api/src/database/sessions.ts";
 import { resetPassword } from "../../apps/api/src/recovery.ts";
 import { verify } from "../../apps/api/src/database/accounts.ts";
-import { mutation, person, snapshot } from "./control.ts";
+import { controlFixtures, mutation, person, snapshot } from "./control.ts";
 import { contend, sql } from "./fixtures.ts";
 import { fixture, erase, issue } from "./lifecycle.ts";
 
@@ -246,6 +246,32 @@ export async function transferTests(t: TestContext) {
         await owners(await sync(a, room));
       },
     );
+    await t.test("transfer: stale quota clears on authorized co-host contact", async () => {
+      const { a, b, co, room } = await setup();
+      const fixtures = controlFixtures(admin, db);
+      const prior = await fixtures.setup(b);
+      await sync(b, room);
+      assert.ok(!person(await sync(a, room), co.self).eligible);
+      const at = Date.now() + 61000;
+      let eligible = false,
+        offered = false;
+      await fixtures.freeze(at, async (c) => {
+        // Keep only the handoff room live, without ever polling the old one.
+        await c.query(
+          "UPDATE tm.member SET contact=$2 WHERE room=(SELECT id FROM tm.room WHERE public_ref=$1) AND state='connected'",
+          [room, at - 1000],
+        );
+        await c.query("UPDATE tm.room SET seen=$2, observed=$2 WHERE public_ref=$1", [room, at]);
+        await command(b, "sync", { room })(c);
+        const s = snapshot(await command(a, "sync", { room })(c));
+        const target = person(s, co.self);
+        eligible = target.eligible;
+        const pending = await command(a, "transfer-offer", mutation(s, target))(c);
+        offered = "kind" in pending && pending.kind === "snapshot" && !!pending.transfer;
+      });
+      assert.ok(eligible && offered);
+      assert.equal((await sync(b, prior.room)).role, "host", "rolled back observation");
+    });
     await t.test(
       "transfer respects another live room, co-host isolation and invitation rotation",
       async () => {

@@ -6,7 +6,9 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
-[Stage 2.5E](docs/reports/STAGE_02_5E_SCHEDULING.md) adds **Meeting planner** for verified accounts. Schedule a local meeting, reuse a template or share a link as a local QR code. Targeted links work only for the selected verified account. No email is sent. Use **Check status** at the scheduled time to start. Apply [migration 0017](docs/engineering/DATABASE_DEVELOPMENT.md) before running this version. New local accounts remain unverified. The [isolated planner test](docs/engineering/TESTING_STRATEGY.md) uses synthetic verified identities.
+The [Stage 2.5F audit](docs/reports/STAGE_02_5F_ENGINEERING_AUDIT.md) covers the local control plane. Before using it, [migrate and verify through 0019](docs/engineering/DATABASE_DEVELOPMENT.md). Expired rooms no longer block eligible scheduled starts or co-host handoffs after reconciliation. Public release and media remain gated.
+
+[Stage 2.5E](docs/reports/STAGE_02_5E_SCHEDULING.md) adds **Meeting planner** for verified accounts. Schedule a local meeting, reuse a template or share a link as a local QR code. Targeted links work only for the selected verified account. No email is sent. Use **Check status** at the scheduled time to start. New local accounts remain unverified. The [isolated planner test](docs/engineering/TESTING_STRATEGY.md) uses synthetic verified identities.
 
 [Stage 2.5D-3](docs/reports/STAGE_02_5D_3_SESSION_CONTINUITY.md) adds **Stay signed in** when the account idle limit would interrupt a meeting. **Confirm password** in Meeting details refreshes eligibility for co-host or ownership changes. Both actions keep the current seat and group. Guests and restricted hosts still need their separate **Stay in meeting** check. Apply [migration 0016](docs/engineering/DATABASE_DEVELOPMENT.md) before using the updated API.
 

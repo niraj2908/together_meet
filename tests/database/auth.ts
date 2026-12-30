@@ -111,6 +111,23 @@ export async function authenticationTests(t: TestContext, owner: Database, runti
         ])
           assert.equal((await request("register", a.cookie, a.csrf, payload)).status, 400);
         assert.equal((await request("register", a.cookie, a.csrf, "x".repeat(8193))).status, 413);
+        // Registered routes own both their byte limit and their JSON opt-in.
+        for (const [path, bytes] of [
+          ["/api/v1/meetings/control/sync", 512],
+          ["/api/v1/meetings/join", 512],
+          ["/api/v1/meetings/plan/launch", 2048],
+          ["/api/v1/meetings/control/unknown", 0],
+        ] as const) {
+          const oversized = await fetch(origin + path, {
+            method: "POST",
+            headers: { origin, "content-type": "application/json" },
+            body: " ".repeat(bytes + 1),
+          });
+          assert.equal(oversized.status, 413);
+          assert.deepEqual(await oversized.json(), {
+            error: bytes ? "body_too_large" : "body_not_allowed",
+          });
+        }
         assert.equal((await request("session?extra=1")).status, 403);
         const health = await fetch(`${origin}/health/ready`, { method: "POST", body: "{}" });
         assert.equal(health.status, 413);

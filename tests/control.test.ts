@@ -170,6 +170,18 @@ test("unchanged projections ignore heartbeat time and missing notifications reco
     outcome: "ok",
   } as const;
   const state = { ...snapshot, people: [] };
+  assert.ok(controlResult(state));
+  for (const disclosure of [
+    { locked: true },
+    { present: true },
+    { offer: true },
+    { codeUntil: 90 },
+  ]) {
+    assert.ok(!controlResult({ ...state, ...disclosure }));
+    assert.ok(
+      !controlEvent({ kind: "update", tag: "a".repeat(64), data: { ...state, ...disclosure } }),
+    );
+  }
   const event = eventFor(state);
   assert.ok(controlEvent(event) && "kind" in event && event.kind === "update");
   const duplicate = eventFor({ ...state, now: 15 }, event.tag);

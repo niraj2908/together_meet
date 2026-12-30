@@ -96,6 +96,8 @@ The partial assignment index supports group updates and cleanup. Moving or renam
 
 ## Scheduled roots
 
+[0018](../../apps/api/migrations/0018_launch_reconciliation.sql) reconciles an occupied owner slot on authorized launch. [0019](../../apps/api/migrations/0019_cohost_reconciliation.sql) checks the same slot on connected co-host contact. Both use the unique live-owner index, skip a busy second root and advance only its observation time. Normal expiry and invalidation triggers decide closure. A contended launch returns stale for a fresh status check. Handoff stays unavailable until a later contact observes closure. Neither refreshes a prior room’s host contact or extends a deadline.
+
 [0017](../../apps/api/migrations/0017_planning.sql) extends the existing root with a UTC millisecond instant, zone and private title. A partial index orders upcoming roots by creator, instant and reference. The live uniqueness index covers instant rooms and launched schedules. The unbound owner device cannot exercise session authority. Launch binds the current device session, advances its epoch and allocates the host seat in one transaction.
 
 `tm.blueprint` stores only owner, reference, version, title, wall time and zone. `tm.plan_receipt` fences writes per session and UUID until session cleanup. A duplicate returns `replayed`. Refresh to reconcile, then rotate if a returned secret was lost. `tm.share` has separate live uniqueness for general and per-recipient links. Code replacement tracks its own issuance time. [ADR-0011](decisions/ADR-0011-scheduling.md) records the bounds and recovery limitations.

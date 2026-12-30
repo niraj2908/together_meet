@@ -32,6 +32,8 @@ The [internal issuer](../../apps/api/migrations/0004_sessions.sql) stays private
 
 [0017](../../apps/api/migrations/0017_planning.sql) adds only `tm.planner` to the runtime allowlist (six total, unchanged 21 issuer grants). No direct planner table access. The definer fixes its search path, locks the organizer account and checks the live session, then locks the owner device before the root and revalidates the session, ownership, start window and version. List and inspect return owner data only.
 
+0018 keeps the original planner as private `tm.plan_action`. Only the wrapper retains runtime execute. The 0019 trigger runs with the caller’s effective database privileges inside the existing control transaction. No new runtime or issuer grants. Verification checks the helper denial and exact function counts.
+
 ## Pool and incident handling
 
 One runtime pool per process with four clients and a separate password issuer pool with two. Maintenance pools allow two each. The local cluster allows 16 connections including operator and reserved headroom. Acquire and lock limits are 2 seconds each, idle pool, statement and idle-in-transaction limits 5 seconds each, whole transaction 12 seconds. Size for two competing clients and observation, then measure before adding replicas. Never perform remote I/O while holding a client.

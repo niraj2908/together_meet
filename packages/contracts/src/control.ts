@@ -377,7 +377,10 @@ export function controlResult(x: unknown): x is ControlResult {
     )
       return false;
   }
-  if (x.status !== "connected" && (x.people.length || x.count !== 0)) return false;
+  if (x.status !== "connected" && (x.people.length || x.count !== 0 || x.present || x.locked))
+    return false;
+  if (x.offer && (x.role !== "participant" || !x.present)) return false;
+  if (x.codeUntil !== null && x.role !== "host" && x.role !== "anonymousHost") return false;
   if ((x.role === "guest" || x.role === "participant") && active.length !== x.people.length)
     return false;
   return x.count === active.length && active.length <= 100;

@@ -57,6 +57,16 @@ import { SessionHandle, sessions } from "./database/sessions.ts";
 
 export const prefix = "/api/v1/auth";
 const limit = 8192;
+declare module "fastify" {
+  interface FastifyContextConfig {
+    jsonFields?: number;
+  }
+}
+// Body admission, Fastify's byte cap and the strict parser share the route declaration.
+function jsonBody(jsonFields: number, bodyLimit = limit) {
+  return { bodyLimit, config: { jsonFields } };
+}
+
 const token = () => randomBytes(32).toString("base64url");
 const key = (value: string) => createHash("sha256").update(value).digest("hex");
 type Mode = "loopback" | "https";
@@ -275,27 +285,9 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       { parseAs: "buffer", bodyLimit: limit },
       (_req, body, done) => {
         try {
-          if (!Buffer.isBuffer(body)) throw new Error();
-          done(
-            null,
-            parse(
-              body,
-              _req.url.startsWith(plannerPath)
-                ? 8
-                : _req.routeOptions.url === `${prefix}/meeting-renew`
-                  ? 5
-                  : _req.routeOptions.url === `${controlPath}group-assign`
-                    ? 7
-                    : _req.url.startsWith(controlPath) || _req.url.startsWith(`${prefix}/passkey-`)
-                      ? 6
-                      : _req.routeOptions.url === `${prefix}/email-confirm` ||
-                          _req.routeOptions.url === `${prefix}/reset-password` ||
-                          _req.routeOptions.url === `${prefix}/external-link` ||
-                          _req.routeOptions.url === `${prefix}/external-unlink`
-                        ? 3
-                        : 2,
-            ),
-          );
+          const fields = _req.routeOptions.config.jsonFields;
+          if (!Buffer.isBuffer(body) || fields === undefined) throw new Error();
+          done(null, parse(body, fields));
         } catch {
           done(new Error("invalid_json"));
         }
@@ -341,10 +333,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         h["content-encoding"] !== undefined
       )
         return send(reply, 415, { error: "invalid_type" });
-      if (
-        Number(h["content-length"] ?? 0) >
-        (req.url.startsWith(plannerPath) ? 2048 : req.url.startsWith(meetingPath) ? 512 : limit)
-      )
+      if (Number(h["content-length"] ?? 0) > req.routeOptions.bodyLimit)
         return send(reply, 413, { error: "body_too_large" });
       const sid = readCookie(req, cookies.sid);
       const authenticated = req.url.startsWith(meetingPath)
@@ -378,7 +367,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     const guests = budget(6, 120);
     let executing = 0;
     for (const op of controls) {
-      routes.post(controlPath + op, { bodyLimit: 512 }, async (req, reply) => {
+      const body = jsonBody(op === "group-assign" ? 7 : 6, 512);
+      routes.post(controlPath + op, body, async (req, reply) => {
         const input = req.body;
         if (!controlInput(op, input)) return send(reply, 400, { error: "bad_request" });
         const sid = readCookie(req, cookies.sid);
@@ -460,7 +450,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     const invitations = budget();
     const planning = budget(60, 400);
     for (const op of planActions) {
-      routes.post(plannerPath + op, { bodyLimit: 2048 }, async (req, reply) => {
+      routes.post(plannerPath + op, jsonBody(8, 2048), async (req, reply) => {
         const sid = readCookie(req, cookies.sid);
         const handle = SessionHandle.parse(sid);
         if (!handle || !sid) return send(reply, 401, { error: "expired" });
@@ -493,7 +483,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       });
     }
     for (const action of meetingActions) {
-      routes.post(meetingPath + action, { bodyLimit: 512 }, async (req, reply) => {
+      routes.post(meetingPath + action, jsonBody(2, 512), async (req, reply) => {
         if (!meetingInput(action, req.body)) return send(reply, 400, { error: "bad_request" });
         const sid = readCookie(req, cookies.sid);
         const account = SessionHandle.parse(sid);
@@ -534,7 +524,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
         return reply.code(status).send(result);
       });
     }
-    routes.post(`${prefix}/meeting-renew`, { bodyLimit: limit }, async (req, reply) => {
+    routes.post(`${prefix}/meeting-renew`, jsonBody(5), async (req, reply) => {
       const sid = readCookie(req, cookies.sid);
       const handle = SessionHandle.parse(sid);
       if (!sid || !handle) return send(reply, 401, { error: "expired" });
@@ -589,7 +579,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     });
     const passkeyBudget = budget(24, 120);
     for (const action of options.passkeyTrial ? passkeyActions : []) {
-      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+      routes.post(`${prefix}/${action}`, jsonBody(6), async (req, reply) => {
         const input = passkeyInput(action, req.body);
         if (!input) return send(reply, 400, { error: "bad_request" });
         const sid = readCookie(req, cookies.sid);
@@ -673,7 +663,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     }
     const startBudget = budget(8, 60);
     for (const action of externalActions) {
-      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+      const management = action === "external-link" || action === "external-unlink";
+      routes.post(`${prefix}/${action}`, jsonBody(management ? 3 : 2), async (req, reply) => {
         const input = externalInput(action, req.body);
         if (!input) return send(reply, 400, { error: "bad_request" });
         const sid = readCookie(req, cookies.sid);
@@ -731,7 +722,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     const resetBudget = budget(10, 60);
     const sendBudget = budget(5, 30);
     for (const action of recoveryActions) {
-      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+      const body = jsonBody(action === "reset-password" ? 3 : 2);
+      routes.post(`${prefix}/${action}`, body, async (req, reply) => {
         const browser = readCookie(req, cookies.pre);
         if (!browser || !SessionHandle.parse(browser))
           return send(reply, 403, { error: "forbidden" });
@@ -763,7 +755,8 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
     }
     const verificationBudget = budget(20, 120);
     for (const action of verificationActions) {
-      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+      const body = jsonBody(action === "email-confirm" ? 3 : 2);
+      routes.post(`${prefix}/${action}`, body, async (req, reply) => {
         const value = readCookie(req, cookies.sid);
         const handle = SessionHandle.parse(value);
         if (!value || !handle) return send(reply, 401, { error: "expired" });
@@ -794,7 +787,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       });
     }
     for (const action of securityActions) {
-      routes.post(`${prefix}/${action}`, { bodyLimit: limit }, async (req, reply) => {
+      routes.post(`${prefix}/${action}`, jsonBody(2), async (req, reply) => {
         const value = readCookie(req, cookies.sid);
         const handle = SessionHandle.parse(value);
         if (!handle || !value) return send(reply, 401, { error: "expired" });
@@ -822,7 +815,7 @@ export function authRoutes(app: FastifyInstance, options: LocalAuth) {
       });
     }
     for (const kind of ["register", "login", "logout"] as const) {
-      routes.post(`${prefix}/${kind}`, { bodyLimit: limit }, async (req, reply) => {
+      routes.post(`${prefix}/${kind}`, jsonBody(2), async (req, reply) => {
         if (kind === "logout") {
           if (!req.body || typeof req.body !== "object" || Object.keys(req.body).length !== 0)
             return send(reply, 400, { error: "bad_request" });

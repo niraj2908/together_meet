@@ -1,21 +1,7 @@
 import Fastify, { type FastifyReply } from "fastify";
-import {
-  health,
-  controlPath,
-  controls,
-  meetingActions,
-  planActions,
-  plannerPath,
-  meetingPath,
-  securityActions,
-  verificationActions,
-  recoveryActions,
-  externalActions,
-  passkeyActions,
-  trialRP,
-} from "@together/contracts";
+import { health, trialRP } from "@together/contracts";
 import { host } from "./config.ts";
-import { authRoutes, prefix, type LocalAuth } from "./auth.ts";
+import { authRoutes, type LocalAuth } from "./auth.ts";
 
 const headers = {
   "cache-control": "no-store",
@@ -62,22 +48,7 @@ export function createApp(auth?: LocalAuth) {
       return reply.code(403).send({ error: "forbidden" });
     }
     const acceptsJson =
-      auth &&
-      request.method === "POST" &&
-      (controls.some((name) => request.routeOptions.url === controlPath + name) ||
-        meetingActions.some((name) => request.routeOptions.url === meetingPath + name) ||
-        planActions.some((name) => request.routeOptions.url === plannerPath + name) ||
-        [
-          "register",
-          "login",
-          "logout",
-          "meeting-renew",
-          ...securityActions,
-          ...verificationActions,
-          ...recoveryActions,
-          ...externalActions,
-          ...(auth.passkeyTrial ? passkeyActions : []),
-        ].some((name) => request.routeOptions.url === `${prefix}/${name}`));
+      request.method === "POST" && request.routeOptions.config.jsonFields !== undefined;
     if (
       request.headers["transfer-encoding"] ||
       (!acceptsJson && Number(request.headers["content-length"] ?? 0) > 0)

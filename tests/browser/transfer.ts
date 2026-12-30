@@ -97,6 +97,57 @@ export function meetingBrowser({ context, cmd, view, until, enter, click, size }
     close: () => Promise.all([admin.close(), issuer.close()]),
   };
 }
+// A suspended attendee may have missed every notification, including removal.
+async function suspendedGuest(browser: Browser, host: () => void, locator: string) {
+  const { context, cmd, size, enter, click, until, view } = browser;
+  const guest = await context();
+  await size(320, 650);
+  await cmd("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await click(".guestEntry");
+  await enter(".joinForm label input", "सीमा");
+  await enter(".joinForm input[aria-label]", locator);
+  const start = performance.now();
+  await click(".joinButton");
+  await until("document.body.innerText.includes('Cancel request')", "guest waiting");
+  host();
+  await click(".rowTools .admit");
+  guest();
+  await until("document.body.innerText.includes('Leave meeting')", "guest connected");
+  await size(320, 650);
+  const admitted = Math.round(performance.now() - start);
+  await view("document.addEventListener('freeze',()=>window.wasFrozen=true,{once:true})");
+  await cmd("Page.setWebLifecycleState", { state: "frozen" });
+  host();
+  await click(".rowTools .stop");
+  await click("dialog[open] .primary");
+  await until(
+    "!document.querySelector('.rowTools .stop') && !document.querySelector('dialog[open]')",
+    "host removed guest",
+  );
+  guest();
+  const wake = performance.now();
+  await cmd("Page.setWebLifecycleState", { state: "active" });
+  await until(
+    "window.wasFrozen && document.body.innerText.includes('You were removed') && !document.querySelector('.liveRoom')",
+    "guest revoked after resume",
+  );
+  console.log(
+    "Guest admission ms",
+    admitted,
+    "wake to removal ms",
+    Math.round(performance.now() - wake),
+    "completed guest API requests",
+    await view(
+      "performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname.startsWith('/api/')).length",
+    ),
+  );
+  assert.ok(
+    await view(
+      "!localStorage.length && !sessionStorage.length && performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin)",
+    ),
+  );
+}
+
 export async function transferSmoke(browser: Browser) {
   const {
     signin,
@@ -115,8 +166,7 @@ export async function transferSmoke(browser: Browser) {
     close,
   } = meetingBrowser(browser);
   try {
-    const host = await signin(),
-      peer = await signin();
+    const host = await signin();
     host();
     await size(1280, 720);
     await confirm("New meeting");
@@ -126,6 +176,9 @@ export async function transferSmoke(browser: Browser) {
     await until("document.querySelector('.shareBox .code')", "invitation");
     const locator = await view("document.querySelector('.shareBox .code').textContent");
     assert.ok(typeof locator === "string");
+    await suspendedGuest(browser, host, locator);
+    // The next same-browser tab must share the member's context.
+    const peer = await signin();
     peer();
     await enter(".joinForm input", locator);
     await click(".joinButton");

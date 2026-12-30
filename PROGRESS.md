@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 2.5F · 2026-12-30
+
+[Independent Stage 2 audit](docs/reports/STAGE_02_5F_ENGINEERING_AUDIT.md) reproduced and fixed stale ownership blocking launch and transfer. Migrations 0018–0019 passed in isolation. Route-owned body limits, snapshot validation and suspended guest removal were exercised. All 178 automated tests passed. Public release remains blocked. Any isolated Stage 3A experiment requires separate approval and the documented prerequisites.
+
 ## Stage 2.5E · 2026-12-29
 
 [Scheduling, templates and secure invitations](docs/reports/STAGE_02_5E_SCHEDULING.md) passed isolated migration 0017, 176 automated tests and a two-context Chrome run with local QR decoding, offline recovery and a real scheduled start. No development database changes or email delivery. Hosted durability, recipient delivery, time-zone interoperability and retention enforcement remain open.
