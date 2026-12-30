@@ -1,8 +1,10 @@
-// Opt-in synthetic control preflight. No worker, socket, capture or media grants.
+// Opt-in synthetic preflight. Optional loopback counters, never media grants.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, openSync, unlinkSync } from "node:fs";
 import { monitorEventLoopDelay } from "node:perf_hooks";
+import { createInterface } from "node:readline";
 import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { directory } from "../../apps/api/src/database/config.ts";
@@ -13,7 +15,9 @@ import { SessionHandle, sessions } from "../../apps/api/src/database/sessions.ts
 import { status } from "../../tools/cluster.ts";
 import { dbSpace } from "../../tools/resources.ts";
 import { controlFixtures, mutation, person, snapshot } from "../database/control.ts";
+import { contend } from "../database/fixtures.ts";
 import { fixture } from "../database/lifecycle.ts";
+import { Dispatch } from "./dispatch.ts";
 import { ShadowPath } from "./lease.ts";
 
 // Test observer only. One read-only MVCC snapshot after committed control
@@ -99,6 +103,97 @@ test("isolated Stage 3A control preflight", { timeout: 60000 }, async (t) => {
     const f = await fixture(admin, issuer);
     return { account: f.handle, pre: null, host: null, guest: null };
   };
+  if (process.env.TM_LAB_COUNTERS) {
+    assert.equal(process.platform, "darwin");
+    const short = process.env.TM_LAB_COUNTERS === "short";
+    assert.ok(short || process.env.TM_LAB_COUNTERS === "1");
+    for (const fault of short ? ["session", "device"] : ["stop", "partition", "freeze"]) {
+      let passed = false;
+      await t.test(`isolated loopback counters: ${fault}`, async () => {
+        const { host, room, locator } = await setup(await registered());
+        const peer: Caller = fault === "session" ? await registered() : await guest(locator, "A");
+        if (peer.account) {
+          const joined = await instant(db, peer, "join", { locator, key: randomUUID() });
+          assert.ok("kind" in joined.result && joined.result.kind === "pending");
+        }
+        await act(host, "all", await sync(host, room));
+        const attendee = await connect(peer, room);
+        const h = await sync(host, room);
+        const read = (version: number) =>
+          fault === "session"
+            ? sample(admin, room, version, peer, host)
+            : sample(admin, room, version, host, peer);
+        // A fresh process and private pipe for this one direction and generation.
+        // No identity, credentials, absolute clock or payload leaves this fixture.
+        const child = spawn("python3", ["-I", "-B", "tests/media/counter_probe.py", fault], {
+          stdio: ["pipe", "pipe", "inherit"],
+          env: { PATH: process.env.PATH },
+        });
+        const done = new Promise<number | null>((resolve, reject) => {
+          child.once("error", reject);
+          child.once("close", resolve);
+        });
+        const steps = [
+          "validate",
+          ...(short ? [] : ["remove"]),
+          ...(fault === "stop" ? [] : ["recheck"]),
+          "result",
+        ];
+        try {
+          for await (const line of createInterface({ input: child.stdout })) {
+            const step = steps.shift();
+            assert.equal(line.split(" ")[0], step);
+            if (step === "validate") {
+              // Shorten one synthetic endpoint, leaving host and room lifetime intact.
+              if (short)
+                await admin.transaction(async (c) => {
+                  const changed =
+                    fault === "session"
+                      ? await c.query(
+                          "UPDATE tm.account_session SET issued=observed-1798000,activity=observed-1798000 WHERE digest=$1",
+                          [digests(peer)[0]],
+                        )
+                      : await c.query(
+                          `UPDATE tm.device d SET expires=tm.now_ms()+3000
+                    FROM tm.member m JOIN tm.room q ON q.id=m.room
+                    WHERE d.room=m.room AND d.id=m.device AND m.alias=$1 AND q.public_ref=$2 AND m.role='guest'`,
+                          [attendee.self, room],
+                        );
+                  assert.equal(changed.rowCount, 1);
+                });
+              const p = await read(h.version);
+              assert.ok(p);
+              if (short) assert.ok(p.until - p.validated <= (fault === "session" ? 2000 : 3000));
+              child.stdin.write(`${Math.min(10000, p.until - p.validated)}\n`);
+            } else if (step === "result") {
+              const stats = JSON.parse(line.slice(7));
+              assert.equal(stats.mode, fault);
+              assert.ok(stats.sent > 0 && stats.lastMs[1] < stats.deadlineMs);
+              console.log("counter", JSON.stringify(stats));
+            } else {
+              if (step === "remove") await act(host, "remove", h, person(h, attendee.self));
+              const fresh = await sync(host, room);
+              assert.equal(await read(fresh.version), null);
+              assert.equal(await read(h.version), null);
+              child.stdin.write("1\n");
+            }
+          }
+          assert.equal(await done, 0);
+          assert.deepEqual(steps, []);
+        } finally {
+          child.stdin.end();
+          await done;
+          const end = await sync(host, room);
+          const closed = await instant(db, host, "end", { room, version: String(end.version) });
+          assert.ok(!("error" in closed.result));
+        }
+        assert.equal(db.busy, 0);
+        passed = true;
+      });
+      if (!passed) break;
+    }
+    return;
+  }
   await t.test(
     "waiting, rejection, device scope, breakout, disconnect, removal and end",
     async () => {
@@ -276,6 +371,18 @@ test("isolated Stage 3A control preflight", { timeout: 60000 }, async (t) => {
     await act(host, "all", await sync(host, room));
     for (const u of users.slice(1)) await connect(u, room);
     try {
+      // Positive control: force overlapping real syncs, observe via pg_blocking_pids.
+      const first = users[0],
+        second = users[1];
+      assert.ok(first && second);
+      const overlap = await contend(
+        admin,
+        db,
+        (c) => executeControl(c, first, "sync", { room }),
+        (c) => executeControl(c, second, "sync", { room }),
+      );
+      assert.equal(snapshot(overlap.second.result).count, 8);
+      console.log("control lock barrier ms", +overlap.elapsed.toFixed(2));
       for (const width of [1, 4, 8]) await probe(db, room, users.slice(0, width));
     } finally {
       const last = await sync(host, room);
@@ -287,12 +394,14 @@ test("isolated Stage 3A control preflight", { timeout: 60000 }, async (t) => {
 });
 
 async function probe(db: Database, room: string, users: Caller[]) {
+  const lanes = new Dispatch();
   const histogram = monitorEventLoopDelay({ resolution: 10 });
   // Explicitly distinguish a reduced load from the original simultaneous burst.
   const spacing = users.length === 8 && process.env.TM_LAB_BURST !== "1" ? 25 : 0;
   const checkout: number[] = [],
     command: number[] = [],
     batch: number[] = [],
+    guardPeaks: number[] = [],
     busy: number[] = [];
   const before = process.memoryUsage.rss(),
     cpu = process.cpuUsage();
@@ -303,40 +412,61 @@ async function probe(db: Database, room: string, users: Caller[]) {
     maxBytes = 0;
   try {
     for (const seed of [17, 41, 73]) {
+      let maxGuard = 0;
       for (let i = 0; i < 5; i++) {
         const start = performance.now();
         const queue = users.slice();
         for (let j = 0; j < (seed + i) % users.length; j++) queue.push(queue.shift() as Caller);
-        const drain = async () => {
-          while (queue.length) {
-            const due = start + (users.length - queue.length) * spacing;
-            const actor = queue.shift();
-            if (!actor) return;
-            if (due > performance.now()) await wait(Math.ceil(due - performance.now()));
-            const dispatched = performance.now();
-            maxQueue = Math.max(maxQueue, dispatched - due);
-            assert.ok(dispatched - due < 100, "optional read queue expired");
-            const data = await db.transaction(async (c) => {
-              peak = Math.max(peak, db.busy);
-              const at = performance.now();
-              checkout.push(at - dispatched);
-              assert.ok(at - due < 100, "read expired before query");
-              const x = await executeControl(c, actor, "sync", { room });
-              command.push(performance.now() - at);
-              return snapshot(x.result);
-            });
-            assert.equal(data.count, 8);
-            maxBytes = Math.max(maxBytes, Buffer.byteLength(JSON.stringify(data)));
-          }
-        };
         const jobs = await Promise.allSettled(
-          Array.from({ length: Math.min(3, users.length) }, drain),
+          queue.map(async (actor, index) => {
+            const due = start + index * spacing;
+            if (due > performance.now()) await wait(Math.ceil(due - performance.now()));
+            return lanes.submit(room, "sync", due + 100, async () => {
+              const dispatched = performance.now();
+              maxQueue = Math.max(maxQueue, dispatched - due);
+              assert.ok(dispatched - due < 100, "optional read queue expired");
+              const data = await db.transaction(async (c) => {
+                peak = Math.max(peak, db.busy);
+                const at = performance.now();
+                checkout.push(at - dispatched);
+                maxGuard = Math.max(maxGuard, at - due);
+                assert.ok(at - due < 100, "read expired before query");
+                const x = await executeControl(c, actor, "sync", { room });
+                command.push(performance.now() - at);
+                return snapshot(x.result);
+              });
+              assert.equal(data.count, 8);
+              maxBytes = Math.max(maxBytes, Buffer.byteLength(JSON.stringify(data)));
+            });
+          }),
         );
-        for (const job of jobs) if (job.status === "rejected") throw job.reason;
+        assert.equal(lanes.outstanding, 0);
+        const failures = jobs.filter((job) => job.status === "rejected");
+        if (failures.length) {
+          console.error(
+            "control failure",
+            JSON.stringify({
+              seed,
+              batch: i + 1,
+              width: users.length,
+              spacing,
+              failures: failures.length,
+              completed: command.length,
+              bufferedPeak: lanes.peak,
+              maxQueue,
+              maxGuard,
+              peak,
+              drain: db.busy,
+              loopMaxMs: histogram.max / 1e6,
+            }),
+          );
+          throw failures[0]?.reason;
+        }
         assert.equal(db.busy, 0);
         batch.push(performance.now() - start);
         await wait(200);
       }
+      guardPeaks.push(+maxGuard.toFixed(2));
     }
   } finally {
     clearInterval(sampler);
@@ -354,6 +484,8 @@ async function probe(db: Database, room: string, users: Caller[]) {
       callers: users.length,
       n: checkout.length,
       spacing,
+      bufferedPeak: lanes.peak,
+      guardPeaks,
       maxQueue: +maxQueue.toFixed(2),
       checkoutMaxUpper: pct(checkout, 1),
       rootMaxUpper: pct(command, 1),

@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 3A-R1 · 2026-12-31
+
+[Authority and burst remediation](docs/reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) tested independent expiry across controller isolation, process suspension and earlier endpoint limits. Per-room dispatch freed two database checkouts at the cost of longer waits. Test fixtures only. NO-GO for SFU packets and Stage 3B until a mandatory last-send guard, independent observation and control headroom qualify.
+
 ## Stage 3A · 2026-12-30
 
 [Isolated media preflight](docs/reports/STAGE_03_A_MEDIA_PREFLIGHT.md) exercised synthetic control sessions, membership and expiry. The owner authorized only a ₹0 isolated experiment despite open Stage 2 gates. A simultaneous eight-caller burst missed its queue deadline. Staggered calls drained. The final-egress safety gate blocked media before worker startup. No candidate adopted, no Stage 3B or public release clearance.

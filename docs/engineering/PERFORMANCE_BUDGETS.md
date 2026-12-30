@@ -4,6 +4,8 @@
 
 [Stage 3A](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) kept the Stage 2.5F sign-in script total at 76,209 B gzip and initial static sum at 88,964 B. Test-only code contributes zero browser bytes. The eight-caller simultaneous control burst exceeded the 100 ms optional queue deadline. A paced trial passed. Keep simultaneous load, renewal slack and all media budgets open.
 
+[3A-R1](../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) preserved the 100 ms optional queue limit, 32 outstanding operations and four-client pool. Compare arrival through database guard as well as dispatch. A short successful burst cannot qualify tail latency or erase a failure.
+
 Use decimal bytes for these starting targets. A regression needs attribution, a measured benefit and a plan to reduce the cost or revise the target with evidence.
 
 | Cold sign-in on the default path | Target | Measurement |

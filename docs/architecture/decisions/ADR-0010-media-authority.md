@@ -21,6 +21,8 @@ Commit revocation first, immediately deny new issuance and consumption, invalida
 
 [Stage 3A](../../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) found no independently verifiable final-send guard on this host. For a retry, establish an unavoidable gate and independent time observation **before** enabling a source. Demonstrate that a blocked last send cannot later drain on resume. The [offline queue oracle](../../../tests/media/lease.ts) is a test expectation only. ICE consent, JS pause/close, receipt time and traffic counters cannot substitute for this evidence.
 
+[3A-R1](../../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) brackets emission of unique counter echoes between independent stimulus and kernel receive on one machine. This qualifies only that observation method for the fixture. Keep stock 3.40.0 rejected. Seek a maintained generation-aware check at native dispatch plus bounded or expiring downstream writes. Include every multiplexed destination, alternate transport and repair path. Reopen the candidate decision if these guarantees cannot be demonstrated without maintaining a fork.
+
 **Open for all [candidates](ADR-0009-media-pilot.md).** The trusted computing base is the primary's current decision, an authenticated delivery channel and an independently expiring guard on the real forwarding path. The guard must survive loss of the controller or stop forwarding without it. An SDK disconnect, credential expiry, webhook, proxy on signaling alone or watchdog that can stall with the controller cannot qualify. Use reviewed protocols and libraries only.
 
 | Candidate | Proof required from a pinned build |

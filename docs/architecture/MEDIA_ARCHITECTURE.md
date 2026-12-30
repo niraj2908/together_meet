@@ -113,6 +113,8 @@ Provisional bounds subject to [load tests](../engineering/MEDIA_VALIDATION.md):
 
 [Stage 3A](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) observed a 100 ms optional-read queue breach with eight simultaneous callers. Preserving one spare checkout and spacing eight arrivals by 25 ms passed a smaller trial. This pacing belongs to the test harness. Production qualification still requires measuring actual checkout and lock wait separately, including retries, revocation priority, missed renewals and multi-room waves.
 
+[3A-R1](../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) evaluated a single active transaction per root in the test harness. It releases checkout capacity for independent roots but exposes more of the serialization as dispatch delay. Keep it experimental. A room already executing a transaction remains a blocking dependency even with a reserved checkout. No control queue can substitute for autonomous forwarding expiry.
+
 One foreground tab per connected person, 100 per room. Counts below are **hypothetical offered work** before denial, jitter, network gaps, retries and cleanup. Use the [existing watches](decisions/ADR-0008-meeting-updates.md) and [local request ceilings](../reports/STAGE_02_3B_GUEST_ADMISSION_AND_MODERATION.md). Media checks and batching are proposals. One DB call here means one logical transaction using one pool checkout, irrespective of SQL statements. Instrument round trips too.
 
 | Rooms | Waiters / excess over 160 | Quiet watch requests/s | Watch DB/s | Lease decisions/s | Total DB/s individual / batched |

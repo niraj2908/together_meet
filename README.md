@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 3A-R1](docs/reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) measured isolated loopback counter expiry and repeated the simultaneous control burst. The SFU forwarding gate remains closed.
+
 [Stage 3A](docs/reports/STAGE_03_A_MEDIA_PREFLIGHT.md) stopped before media transmission. The reviewed candidate lacks a demonstrated independent forwarding cutoff. Meetings remain control-only. Device preview stays local and optional.
 
 The [Stage 2.5F audit](docs/reports/STAGE_02_5F_ENGINEERING_AUDIT.md) covers the local control plane. Before using it, [migrate and verify through 0019](docs/engineering/DATABASE_DEVELOPMENT.md). Expired rooms no longer block eligible scheduled starts or co-host handoffs after reconciliation. Public release and media remain gated.

@@ -1,5 +1,7 @@
 # Dependency inventory
 
+The [3A-R1 counter trial](../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) used the existing Python 3.14.7 standard library and Darwin kernel timestamps. Optional test tooling only. No package install, media binary, application import or new CI runtime requirement.
+
 ## Stage 3A · reviewed only, 2026-12-30
 
 No new dependency or lockfile change. [mediasoup 3.40.0](https://registry.npmjs.org/mediasoup/3.40.0), maintained by ibc and jmillan, provides a native SFU. Browser peer connections alone cannot implement that role. [Release](https://github.com/versatica/mediasoup/releases/tag/3.40.0) dated 23 December, ISC with copyright and permission notice retention. The manifest requires Node ≥22.12, satisfied by 26.15.1. Reviewed npm gitHead `a6e8a3b14a4368fee3fc6a119e56a9aa9f77d8f8`, 1,139,288-byte tarball verified in memory against registry SHA-512 `jZpMM1dg3bn0D+igdyC6oALRvn3UvGiyiuXgQ0acoEzqMV7i7CwrooDTCJH2R2RwmQt4HYzpQhhMD02+Il+ZXw==`. Attestation listed, signature not independently verified.
