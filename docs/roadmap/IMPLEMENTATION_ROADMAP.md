@@ -25,6 +25,7 @@ Stages are proposed authorization boundaries. Scope stays committed when a gate 
 | 2 · remaining gates | Complete mailbox verification, recovery, organization identity, production scheduling and template recovery, time-zone compatibility, invitation delivery and abuse controls, production enforcement of admission and breakout isolation. Demonstrate denial and revocation across R1, R2 and I1 before advancing |
 | 3A · safety stop | [Synthetic preflight](../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) · owner exception covers this trial only. Require observed independent cutoff and control headroom before any media packet run. No Stage 2 production gate waived |
 | 3A-R1 · hold | [Counter and burst trials](../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) · retain the original overload failure. Require worker and relay expiry, bounded downstream queues, independent observation and qualified control pressure before resuming synthetic WebRTC. No Stage 3B authorization |
+| 3A-R2 · decision | [Offline sequence and reopening criteria](../architecture/decisions/ADR-0012-media-qualification.md) · synthetic codec traces and control timing can proceed independently. Require maintained forwarding and relay enforcement with observable cutoff before any network media |
 | 3 | Cross-network SFU pilot, controls and reconnection. Compare real audio, relay and cost data |
 | 4 | Consent, sharing, recording and encryption review. Prove isolation and deletion |
 | 5 | Multilingual V1 and local effects. Publish per-task evidence and fallbacks before V1 |

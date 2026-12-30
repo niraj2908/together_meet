@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 3A-R2 · 2026-12-31
+
+[Media qualification decision](docs/architecture/decisions/ADR-0012-media-qualification.md) compares maintained SFUs, independent enforcement and kernel scheduling. Prioritize offline codec traces and control timing. No network media clearance or production gate changes. Documentation and calculations only.
+
 ## Stage 3A-R1 · 2026-12-31
 
 [Authority and burst remediation](docs/reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) tested independent expiry across controller isolation, process suspension and earlier endpoint limits. Per-room dispatch freed two database checkouts at the cost of longer waits. Test fixtures only. NO-GO for SFU packets and Stage 3B until a mandatory last-send guard, independent observation and control headroom qualify.

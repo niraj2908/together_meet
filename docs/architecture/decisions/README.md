@@ -27,3 +27,7 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 ## Stage 2.5E · implemented locally
 
 - [0011 · Scheduling and invitation scope](ADR-0011-scheduling.md)
+
+## Stage 3A-R2 · recommendation pending review
+
+- [0012 · Media enforcement, qualification and offline development](ADR-0012-media-qualification.md)
