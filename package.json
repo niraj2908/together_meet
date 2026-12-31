@@ -10,6 +10,7 @@
     "resources:check": "node tools/resources.ts",
     "resources:report": "node tools/resource-report.ts",
     "lab:offline": "node --conditions=source tests/browser/lab.ts",
+    "lab:https": "node --conditions=source tests/browser/lab-https.ts",
     "lab:chromium": "node --conditions=source tests/browser/codecs.ts --hybrid",
     "lab:webkit": "node --conditions=source tests/browser/webkit.ts",
     "dev": "node --conditions=source tools/watch.ts",

@@ -83,6 +83,8 @@ int main(int argc, const char *argv[]) {
             evaluate(view, @"document.getElementById('run').click()");
             while ([evaluate(view, busy) boolValue]) tick();
         }
+        evaluate(view, @"document.getElementById('suite').click()");
+        while ([evaluate(view, busy) boolValue]) tick();
         if ([evaluate(view, @"performance.getEntriesByType('resource').length") integerValue]) return 7;
         NSMutableDictionary *report = [evaluate(view, @"document.getElementById('export').click();"
             "JSON.parse(document.getElementById('report').value)") mutableCopy];

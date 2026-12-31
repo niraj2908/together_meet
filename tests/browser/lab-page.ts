@@ -28,22 +28,39 @@ const supported =
   typeof AbortSignal !== "undefined" &&
   "throwIfAborted" in AbortSignal.prototype;
 const stressed = () => !["unknown", "normal"].includes(pressure.value);
-const api = () =>
-  codec.value === "opus"
+const secure = globalThis.isSecureContext === true;
+const api = (name = codec.value) =>
+  name === "opus"
     ? typeof AudioEncoder !== "undefined" &&
       typeof AudioDecoder !== "undefined" &&
+      typeof AudioEncoder.isConfigSupported === "function" &&
+      typeof AudioDecoder.isConfigSupported === "function" &&
       typeof AudioData !== "undefined"
     : typeof VideoEncoder !== "undefined" &&
       typeof VideoDecoder !== "undefined" &&
+      typeof VideoEncoder.isConfigSupported === "function" &&
+      typeof VideoDecoder.isConfigSupported === "function" &&
       typeof VideoFrame !== "undefined";
+const copyHint = node("copy-help").textContent;
 function conceal() {
   node("review").hidden = true;
+  button("copy").disabled = true;
+  node("copy-help").textContent = copyHint;
   report.value = "";
 }
 function refresh() {
   const locked = !!pending || hidden || !supported || stressed();
+  const audio = secure && api("opus"),
+    video = secure && api("vp8");
+  node("context").textContent = secure
+    ? "Secure context detected"
+    : "Insecure context · codec tests blocked";
+  node("capabilities").textContent = secure
+    ? `WebCodecs APIs · Audio ${audio ? "available" : "missing"} · Video ${video ? "available" : "missing"}. Each format needs a separate check.`
+    : "Codec support is unknown. Reopen the lab over trusted HTTPS. Never bypass a certificate warning.";
   for (const id of ["timing", "trace"]) button(id).disabled = locked;
-  button("run").disabled = locked || !isSecureContext || !api();
+  button("run").disabled = locked || !secure || !api();
+  button("suite").disabled = locked || !(audio || video);
   button("stop").disabled = !pending;
   codec.disabled = !!pending;
   level.disabled = !!pending || codec.value === "opus";
@@ -52,11 +69,13 @@ function refresh() {
     ? "Lifecycle controls unavailable in this browser."
     : stressed()
       ? "Checks paused. Let the device recover before reassessing."
-      : !isSecureContext
-        ? "No secure context. Codec checks unavailable here. Timing and traces remain local."
-        : api()
-          ? "Run one configuration at a time. Start with audio or 180p."
-          : "Selected codec API unavailable. Try another format or run the trace.";
+      : !secure
+        ? "Frame timing and offline traces are still available."
+        : pending
+          ? "One check at a time. Stop to change settings."
+          : api()
+            ? "Run one configuration at a time. Start with audio or 180p."
+            : "Selected codec API unavailable. Try another format or run the trace.";
 }
 function layout() {
   const next = innerWidth > innerHeight;
@@ -121,8 +140,8 @@ function timing(signal: AbortSignal) {
     },
   );
 }
-type Task = "run" | "timing" | "trace";
-async function perform(task: Task, signal: AbortSignal) {
+type Task = "run" | "suite" | "timing" | "trace";
+async function perform(task: Task, signal: AbortSignal, name: string) {
   if (task === "timing") {
     const data = await timing(signal);
     return {
@@ -148,17 +167,24 @@ async function perform(task: Task, signal: AbortSignal) {
       message: `Modeled markers · ${starved} starved, ${withheld} withheld. No network traffic.`,
     };
   }
-  const audio = codec.value === "opus";
+  const audio = name === "opus";
   const { width, height, fps, kbps } = audio
     ? { width: 0, height: 0, fps: 50, kbps: 24 }
-    : (layers[Number(level.value)] ?? layers[0]);
-  const name = codec.value;
-  const result = await sample(name, width, height, fps, kbps, signal);
+    : (layers[task === "suite" ? 0 : Number(level.value)] ?? layers[0]);
   const key = { codec: name, height };
+  if (!secure) throw Error("context");
+  if (!api(name))
+    return { data: { ...key, unavailable: "api-missing" }, message: "WebCodecs API unavailable." };
+  const result = await sample(name, width, height, fps, kbps, signal);
   if (!result.sizes)
     return {
       data: { ...key, unavailable: result.status },
-      message: "Configuration unavailable. Try another codec or a lower resolution.",
+      message:
+        result.status === "encoder-unsupported"
+          ? "Encoder does not support this configuration."
+          : result.status === "decoder-unsupported"
+            ? "Decoder does not support this configuration."
+            : "Configuration unavailable. Try another codec or a lower resolution.",
     };
   if (!result.closed) throw Error("cleanup");
   const bytes = result.sizes.reduce((sum, b) => sum + b, 0);
@@ -166,6 +192,7 @@ async function perform(task: Task, signal: AbortSignal) {
     ? Math.max(0, result.input * 960 - result.samples)
     : Math.max(0, result.input - result.delivered);
   return {
+    pressure: missing > 0 || result.elapsed >= 6000 || result.peak >= 8,
     data: {
       ...key,
       bytes,
@@ -197,17 +224,40 @@ async function start(task: Task) {
   refresh();
   button("stop").focus({ preventScroll: true });
   status.textContent = "Running locally…";
-  try {
-    const { data, message } = await Promise.race([perform(task, controller.signal), interrupted]);
+  const suite = task === "suite";
+  const jobs = suite ? Array.from(codec.options, (o) => o.value).slice(0, 5) : [codec.value];
+  let name = codec.value,
+    unavailable = 0;
+  function ensureActive() {
     const age = Date.now() - began;
-    if (controller.signal.aborted || age < 0 || age >= 20000 || hidden) throw Error("interrupted");
-    results.push({ task, ...data });
-    status.textContent = message;
+    if (age < 0 || age >= 20000 || hidden || stressed()) controller.abort();
+    controller.signal.throwIfAborted();
+  }
+  try {
+    for (const [i, job] of jobs.entries()) {
+      name = job;
+      if (i) await Promise.race([new Promise((done) => setTimeout(done, 200)), interrupted]);
+      ensureActive();
+      if (suite) status.textContent = `Testing ${i + 1} of ${jobs.length} · ${name}`;
+      const result = await Promise.race([perform(task, controller.signal, name), interrupted]);
+      ensureActive();
+      results.push({ task, ...result.data });
+      if (results.length > 12) results.shift();
+      if ("unavailable" in result.data && result.data.unavailable) unavailable++;
+      status.textContent = result.message;
+      if (suite && result.pressure) {
+        status.textContent =
+          "Suite stopped after slow, queued or incomplete output. Let the device rest.";
+        return;
+      }
+    }
+    if (suite)
+      status.textContent = `Suite complete. ${jobs.length - unavailable} completed, ${unavailable} unavailable. Review the report for details.`;
   } catch {
     const stopped = controller.signal.aborted || hidden || Date.now() - began >= 20000;
     results.push({
       task,
-      ...(task === "run" ? { codec: codec.value } : {}),
+      ...(task === "run" || suite ? { codec: name } : {}),
       outcome: stopped ? "stopped" : "failed",
     });
     status.textContent = stopped
@@ -222,9 +272,14 @@ async function start(task: Task) {
       button(task).focus({ preventScroll: true });
   }
 }
-for (const id of ["run", "trace", "timing"] as const) button(id).onclick = () => void start(id);
+for (const id of ["run", "suite", "trace", "timing"] as const)
+  button(id).onclick = () => void start(id);
 button("stop").onclick = () => pending?.abort();
-codec.onchange = refresh;
+codec.onchange = () => {
+  conceal();
+  refresh();
+};
+level.onchange = conceal;
 pressure.onchange = () => {
   conceal();
   if (stressed()) {
@@ -246,14 +301,16 @@ button("export").onclick = () => {
   node("review").hidden = false;
   report.value = JSON.stringify(
     {
-      version: 1,
+      version: 2,
+      secureContext: secure,
+      ...(secure ? { audioAPI: api("opus"), videoAPI: api("vp8") } : {}),
       backgrounds,
       returns,
       rotations,
       observation: pressure.value,
-      ...(!isSecureContext || !api()
+      ...(!secure || !api()
         ? {
-            unavailable: isSecureContext ? "api-missing" : "insecure-context",
+            unavailable: secure ? "api-missing" : "insecure-context",
             selected: codec.value,
           }
         : {}),
@@ -264,6 +321,27 @@ button("export").onclick = () => {
   );
   report.focus();
   report.select();
+  button("copy").disabled = !secure || !navigator.clipboard?.writeText;
+  node("copy-help").textContent = button("copy").disabled
+    ? "Automatic copy unavailable. Select the summary and copy manually."
+    : copyHint;
+};
+button("copy").onclick = async () => {
+  const text = report.value;
+  if (!text || button("copy").disabled) return;
+  button("copy").disabled = true;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (report.value === text) node("copy-help").textContent = "Summary copied.";
+  } catch {
+    if (report.value === text) {
+      report.focus();
+      report.select();
+      node("copy-help").textContent = "Clipboard unavailable. Copy the selected text manually.";
+    }
+  } finally {
+    if (report.value === text) button("copy").disabled = false;
+  }
 };
 layout();
 refresh();

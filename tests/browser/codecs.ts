@@ -15,6 +15,9 @@ checkSpace("browser", [root]);
 const portable = process.argv.includes("--hybrid")
   ? await (await import("./lab.ts")).labDocument()
   : null;
+const opaque = portable
+  ? `data:text/html;charset=utf-8;base64,${Buffer.from(portable).toString("base64")}`
+  : null;
 mkdirSync(root, { recursive: true });
 const profile = mkdtempSync(resolve(root, "offline-codecs-"));
 const page = resolve(profile, "empty.html");
@@ -70,7 +73,8 @@ reader.setEncoding("utf8").on("data", (text: string) => {
     if (
       message.method === "Network.webSocketCreated" ||
       (message.method === "Network.requestWillBeSent" &&
-        message.params.request.url !== pathToFileURL(page).href)
+        message.params.request.url !== pathToFileURL(page).href &&
+        !(opaque && message.params.type === "Document" && message.params.request.url === opaque))
     )
       requests++;
     pending.get(message.id)?.(message);
@@ -148,10 +152,27 @@ try {
    for(const [owner,name] of [[window,"RTCPeerConnection"],[navigator.mediaDevices,"getUserMedia"],[navigator.mediaDevices,"getDisplayMedia"],[window,"MediaRecorder"]])
      if(owner)Object.defineProperty(owner,name,{value:function(){globalThis.attempts++; throw Error("forbidden");}});
   })()`);
-  if (portable) {
+  if (opaque) {
     await hybrid(call, view);
     assert.equal(await view(storage), 0);
     assert.equal(await view("globalThis.attempts"), 0);
+    // Exercise the real opaque-origin launch path reported by the owner.
+    await call("Page.navigate", { url: opaque });
+    for (let i = 0; i < 100; i++) {
+      if (await view("location.protocol==='data:' && document.readyState==='complete'")) break;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    assert.ok(
+      await view(`(()=>{
+      const el=id=>document.getElementById(id);
+      if(location.protocol!=="data:"||isSecureContext||!el("run").disabled||!el("suite").disabled||
+        el("timing").disabled||el("trace").disabled||!el("context").textContent.includes("Insecure"))return false;
+      el("export").click();
+      const data=JSON.parse(el("report").value);
+      return data.secureContext===false && data.unavailable==="insecure-context" &&
+        !("audioAPI" in data) && el("copy").disabled;
+    })()`),
+    );
     assert.equal(requests, 0);
     console.log(product, "zero non-document requests, capture/peer attempts and storage entries");
   } else await codecs(product, storage);

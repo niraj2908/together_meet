@@ -6,6 +6,9 @@ import { build } from "vite";
 import { checkSpace } from "../../tools/resources.ts";
 
 export async function labDocument() {
+  // Vite sets NODE_ENV on first build. Keep later lab launches in the
+  // caller's original environment, including the production refusal.
+  const unset = process.env.NODE_ENV === undefined;
   const compiled = await build({
     configFile: false,
     publicDir: false,
@@ -17,6 +20,8 @@ export async function labDocument() {
       modulePreload: false,
       lib: { entry: resolve("tests/browser/lab-page.ts"), name: "OfflineLab", formats: ["iife"] },
     },
+  }).finally(() => {
+    if (unset && process.env.NODE_ENV === "production") delete process.env.NODE_ENV;
   });
   const result = Array.isArray(compiled) ? compiled[0] : compiled;
   assert.ok(result && "output" in result && result.output.length === 1);

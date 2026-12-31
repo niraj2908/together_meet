@@ -31,3 +31,7 @@ Both proposals await validation. Record context, alternatives, evidence, securit
 ## Stage 3A-R2 · recommendation pending review
 
 - [0012 · Media enforcement, qualification and offline development](ADR-0012-media-qualification.md)
+
+## Stage 3A-R4 · local tooling, pending owner review
+
+- [0013 · Temporary HTTPS for the synthetic lab](ADR-0013-device-lab-delivery.md)

@@ -1,5 +1,11 @@
 # Engineering progress
 
+## Stage 3A-R4 · 2026-12-31
+
+[Temporary HTTPS lab](docs/architecture/decisions/ADR-0013-device-lab-delivery.md) with [owner setup and teardown](docs/engineering/OFFLINE_BROWSER_MATRIX.md). The iPad data URL was insecure in both owner-tested browsers. Chrome reproduced the block. The page separates trust, API availability and configuration support. Its optional sequential suite tests Opus and four 180p configurations with a 20 s overall watchdog, 200 ms between jobs and stops for interruption, pressure, incomplete output, a sampled queue of eight or one job taking ≥6 s.
+
+`pnpm check` passed 119 unit and six integration tests including real loopback TLS. Chrome completed all five suite configurations. Standalone macOS WebKit completed four and rejected the AV1 encoder configuration. Both used local file launches. No private listener, real capture or trust changes. Physical HTTPS testing and all forwarding gates remain open. ₹0 spent.
+
 ## Stage 3A-R3 · 2026-12-31
 
 [Offline adaptive media](docs/reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) promotes the tested quality model into a pure browser-independent controller, adds synthetic codec round trips and compares fixed and adaptive traffic. No media grant, network experiment or Stage 3B clearance.

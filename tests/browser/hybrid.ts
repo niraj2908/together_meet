@@ -42,6 +42,7 @@ export async function hybrid(call: Call, view: View) {
     await until(idle);
     return view<{
       backgrounds: number;
+      secureContext: boolean;
       returns: number;
       rotations: number;
       unavailable?: string;
@@ -198,5 +199,38 @@ export async function hybrid(call: Call, view: View) {
   assert.ok(bounded.every((item) => item.task === "timing" && item.outcome === "stopped"));
   await view("document.getElementById('clear').click()");
   assert.equal((await summary()).results.length, 0);
+  await view(`document.getElementById('suite').click();document.getElementById('stop').click()`);
+  assert.equal((await summary()).results.at(-1)?.outcome, "stopped");
+  await view("document.getElementById('clear').click()");
+  await tap("suite");
+  await until("!document.getElementById('stop').disabled");
+  await until(idle);
+  const suite = await summary();
+  assert.ok(
+    suite.secureContext &&
+      suite.results.length === 5 &&
+      suite.results.every((x) => x.task === "suite" && (x.closed || x.unavailable)),
+  );
+  // Simulate both clipboard outcomes. Never read or write the system clipboard.
+  await view(`(()=>{
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async()=>{throw Error("denied")}},configurable:true});
+    document.getElementById("export").click();
+    document.getElementById("copy").click();
+  })()`);
+  await until("document.getElementById('copy-help').textContent.includes('manually')");
+  assert.ok(
+    await view(
+      "document.activeElement.id==='report' && document.activeElement.selectionEnd===document.activeElement.value.length",
+    ),
+  );
+  await view(
+    `navigator.clipboard.writeText=async value=>{globalThis.copied=value};document.getElementById('copy').click()`,
+  );
+  await until("document.getElementById('copy-help').textContent.includes('copied')");
+  assert.ok(await view("globalThis.copied===document.getElementById('report').value"));
+  console.log(
+    "Suite",
+    suite.results.map((x) => x.unavailable ?? x.outputs),
+  );
   console.log("Hybrid checks", JSON.stringify(recovered));
 }

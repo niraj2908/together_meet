@@ -18,7 +18,8 @@ label,button{flex:1 1 11rem;min-width:0}
 button,select,textarea{font:inherit;background:var(--bg);color:inherit;min-height:46px;border:1px solid var(--edge);border-radius:.55rem;padding:.5rem;min-width:0}
 select,textarea{display:block;width:100%;max-width:100%;margin-top:.25rem}
 button{font-weight:600;cursor:pointer;color:var(--accent)}
-button:disabled{color:var(--edge);cursor:default}
+button:disabled,select:disabled{color:var(--fg);-webkit-text-fill-color:currentColor;background:color-mix(in srgb,var(--edge) 18%,var(--bg));border-style:dashed;opacity:1;cursor:not-allowed}
+#context{font-weight:650}
 #run:enabled{background:var(--accent);color:var(--bg)}
 #stop:enabled{color:var(--warning)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -30,14 +31,16 @@ textarea{font:1rem/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 <main>
 <h1>Together Meet · Offline lab</h1>
 <p>Synthetic inputs only. No camera, microphone, playback or uploads. Stop if the device feels hot or becomes slow.</p>
+<p id="context">Checking security context…</p>
+<p id="capabilities"></p>
 <p id="support" role="status">Lab inactive. Open this file directly in a supported browser.</p>
 <section aria-labelledby="checks">
 <h2 id="checks">Local checks</h2>
 <div class="row">
 <label>Codec<select id="codec"><option value="opus">Opus · audio</option><option value="vp8">VP8</option><option value="vp09.00.40.08">VP9</option><option value="avc1.42E028">H.264</option><option value="av01.0.08M.08">AV1</option></select></label>
-<label>Video ceiling<select id="level" disabled><option value="0">180p · 10 fps</option><option value="1">360p · 15 fps</option><option value="2">720p · 24 fps</option><option value="3">1080p · 30 fps</option></select></label>
+<label>Video only<select id="level" disabled><option value="0">180p · 10 fps</option><option value="1">360p · 15 fps</option><option value="2">720p · 24 fps</option><option value="3">1080p · 30 fps</option></select></label>
 </div>
-<div class="row"><button id="run" disabled aria-describedby="support">Run codec</button><button id="timing" disabled>Check frame timing</button><button id="trace" disabled>Replay A–F traces</button><button id="stop" disabled>Stop test</button></div>
+<div class="row"><button id="run" disabled aria-describedby="support">Run codec</button><button id="suite" disabled aria-describedby="support">Run suite · audio + 180p</button><button id="timing" disabled>Check frame timing</button><button id="trace" disabled>Replay A–F traces</button><button id="stop" disabled>Stop test</button></div>
 <p id="status" role="status" aria-atomic="true">Waiting for the local script.</p>
 <p id="layout"></p>
 </section>
@@ -47,6 +50,8 @@ textarea{font:1rem/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 <p>Only the last 12 checks and coarse observations are kept in this tab. Review before copying. No images or sound.</p>
 <div class="row"><button id="export" disabled>Show report</button><button id="clear" disabled>Clear results</button></div>
 <label id="review" hidden>Summary JSON · select and copy manually<textarea id="report" rows="6" readonly spellcheck="false" autocomplete="off"></textarea></label>
+<p id="copy-help" role="status">Show and review the report before copying. Your clipboard may sync across devices.</p>
+<div class="row"><button id="copy" disabled aria-describedby="copy-help">Copy report</button></div>
 </section>
 </main>
 <script>__SCRIPT__</script>

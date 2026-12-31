@@ -36,7 +36,10 @@ try {
   assert.ok(report.rotations >= 2);
   assert.equal(report.results[0]?.starved, 0);
   assert.equal(report.results[1]?.frames, 120);
-  assert.equal(report.results.length + report.skipped.length, 7);
+  assert.equal(report.secureContext, true);
+  const suite = report.results.filter((row: { task: string }) => row.task === "suite");
+  assert.equal(suite.length, report.skipped.length === 5 ? 0 : 5);
+  assert.equal(report.results.length + report.skipped.length - suite.length, 7);
   for (const row of report.results.slice(2))
     assert.ok(
       (row.closed && row.outputs > 0 && (row.missingFrames ?? row.missingSamples) === 0) ||
