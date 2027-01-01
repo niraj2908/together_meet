@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 3A-R5 · 2027-01-01
+
+[Physical findings and adaptive codecs](docs/reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) records the owner's Apple observations separately from instrumented local trials. Timestamp and sample coverage, startup and paced measurements now inform advisory codec choices. Narrow Opus requires explicit compatibility. All 36,000 withheld markers in six nominal traces fell below the existing speech floor. `pnpm check` passed 128 unit and six integration tests. Chrome and macOS WebKit lab checks passed. Repeat the revised tests on physical devices before qualification. No network media, device capture or Stage 3B clearance.
+
 ## Stage 3A-R4 · 2026-12-31
 
 [Temporary HTTPS lab](docs/architecture/decisions/ADR-0013-device-lab-delivery.md) with [owner setup and teardown](docs/engineering/OFFLINE_BROWSER_MATRIX.md). The iPad data URL was insecure in both owner-tested browsers. Chrome reproduced the block. The page separates trust, API availability and configuration support. Its optional sequential suite tests Opus and four 180p configurations with a 20 s overall watchdog, 200 ms between jobs and stops for interruption, pressure, incomplete output, a sampled queue of eight or one job taking ≥6 s.

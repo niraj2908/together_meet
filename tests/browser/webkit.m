@@ -25,6 +25,20 @@ static id evaluate(WKWebView *view, NSString *expression) {
     return result;
 }
 
+// Window ordering and resize events can consume several ticks without
+// wall time passing. Wait only between jobs. A stopped job stays stopped.
+static BOOL visible(WKWebView *view) {
+    NSTimeInterval until = NSProcessInfo.processInfo.systemUptime + 5;
+    while ([evaluate(view, @"document.hidden") boolValue]) {
+        if (NSProcessInfo.processInfo.systemUptime >= until) {
+            fprintf(stderr, "Lab window hidden. Keep the temporary window visible.\n");
+            return NO;
+        }
+        tick();
+    }
+    return YES;
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         if (argc != 2) return 1;
@@ -60,7 +74,7 @@ int main(int argc, const char *argv[]) {
             if ([layout[@"width"] intValue] != size.sizeValue.width ||
                 [layout[@"body"] intValue] > size.sizeValue.width) return 4;
         }
-        for (int attempt = 0; attempt < 50 && [evaluate(view, @"document.hidden") boolValue]; attempt++) tick();
+        if (!visible(view)) return 6;
         if ([evaluate(view, @"document.getElementById('trace').disabled") boolValue]) {
             fprintf(stderr,"Check unavailable (%s)\n", [evaluate(view, @"document.visibilityState") UTF8String]);
             return 6;
@@ -68,6 +82,7 @@ int main(int argc, const char *argv[]) {
         evaluate(view, @"document.getElementById('trace').click()");
         NSString *busy = @"document.getElementById('export').disabled";
         while ([evaluate(view, busy) boolValue]) tick();
+        if (!visible(view)) return 6;
         evaluate(view, @"document.getElementById('timing').click()");
         while ([evaluate(view, busy) boolValue]) tick();
         NSMutableArray *skipped = [NSMutableArray array];
@@ -75,7 +90,7 @@ int main(int argc, const char *argv[]) {
             evaluate(view, [NSString stringWithFormat:
                 @"document.getElementById('codec').selectedIndex=%d;"
                  "document.getElementById('codec').dispatchEvent(new Event('change'))", i]);
-            if ([evaluate(view, @"document.hidden") boolValue]) return 6;
+            if (!visible(view)) return 6;
             if ([evaluate(view, @"document.getElementById('run').disabled") boolValue]) {
                 [skipped addObject:evaluate(view, @"document.getElementById('codec').value")];
                 continue;
@@ -83,6 +98,7 @@ int main(int argc, const char *argv[]) {
             evaluate(view, @"document.getElementById('run').click()");
             while ([evaluate(view, busy) boolValue]) tick();
         }
+        if (!visible(view)) return 6;
         evaluate(view, @"document.getElementById('suite').click()");
         while ([evaluate(view, busy) boolValue]) tick();
         if ([evaluate(view, @"performance.getEntriesByType('resource').length") integerValue]) return 7;
@@ -90,6 +106,18 @@ int main(int argc, const char *argv[]) {
             "JSON.parse(document.getElementById('report').value)") mutableCopy];
         if (!report.count) return 5;
         report[@"skipped"] = skipped;
+        if (![skipped containsObject:@"vp8"]) {
+            if (!visible(view)) return 6;
+            evaluate(view, @"document.getElementById('clear').click();"
+                "document.getElementById('codec').value='vp8';"
+                "document.getElementById('mode').value='paced';"
+                "document.getElementById('mode').dispatchEvent(new Event('change'));"
+                "document.getElementById('run').click()");
+            while ([evaluate(view, busy) boolValue]) tick();
+            report[@"paced"] = evaluate(view, @"document.getElementById('export').click();"
+                "JSON.parse(document.getElementById('report').value).results[0]");
+            if ([evaluate(view, @"performance.getEntriesByType('resource').length") integerValue]) return 7;
+        }
         NSData *json = [NSJSONSerialization dataWithJSONObject:report options:0 error:nil];
         fwrite(json.bytes, 1, json.length, stdout);
         [view stopLoading];

@@ -1,6 +1,6 @@
 // Offline only. Rates describe offered wire demand, never delivered RTP.
 import { Adaptive, type Demand, type Feedback, layers } from "../../apps/web/src/media/adaptive.ts";
-import { wireCost } from "../../apps/web/src/media/quality.ts";
+import { fits, wireCost } from "../../apps/web/src/media/quality.ts";
 import { cells, typical } from "./model.ts";
 
 const profiles = {
@@ -121,6 +121,8 @@ export function replay(
     offered = 0,
     lost = 0,
     omitted = 0,
+    belowFloor = 0,
+    narrowerPossible = 0,
     starved = 0,
     heard = 0,
     spill = 0;
@@ -169,8 +171,11 @@ export function replay(
         const drop = random() * 100 < loss,
           offset = (random() * 2 - 1) * jitter;
         const bytes = ((voice?.[tick / 2] ?? 60) + 100) * 1.15;
-        if (!fixed && !d.voices.length) omitted++;
-        else if (outage) blocked++;
+        if (!fixed && !d.voices.length) {
+          omitted++;
+          if (!fits(link, null, 16, 1, 0)) belowFloor++;
+          else if (!fits(link, null, 24, 1, 0)) narrowerPossible++;
+        } else if (outage) blocked++;
         else if (arrivals.length >= 6 || arrivals.reduce((n, a) => n + a.bytes, bytes) > maxQueue)
           starved++;
         else arrivals.push({ at, bytes, drop, jitter: offset });
@@ -227,6 +232,9 @@ export function replay(
     offered,
     heard,
     omitted,
+    belowFloor,
+    narrowerPossible,
+    otherDenial: omitted - belowFloor - narrowerPossible,
     lost,
     blocked,
     starved,

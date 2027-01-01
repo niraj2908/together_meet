@@ -1,16 +1,20 @@
-# Synthetic browser checks · Stages 3A-R3 and 3A-R4
+# Synthetic browser checks · Stages 3A-R3 through 3A-R5
 
 One synthetic [lab](../../tests/browser/lab-page.ts), separate from the product. Run on one device at a time. The [report](../reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) records measured costs. The following statuses apply to this checkout and the specific configurations tried.
 
 | Target | Evidence | Coverage or next action |
 | --- | --- | --- |
-| Chrome desktop · M1 | Tested | Installed Chrome 159 headless, offline pipe. Opus and four video codecs through 1080p. Repeat manually for desktop accessibility. |
+| Chrome desktop · M1 | Owner and automated | Owner H.264 elapsed 5,272.3 ms first 180p, 608.6 ms 1080p 60/60. See [paced checks](../reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) for separate automation. |
 | Chrome Android | Simulated only | Desktop Chromium, touch, narrow reflow, reduced motion and 4× CPU slowdown. Budget Android with Chrome remains pending. |
-| iPhone 13 · Safari and Chrome | Pending separately | Lightning data cable. Run the procedure below in each browser. |
-| iPad 11th generation · Safari and Chrome | Owner-tested data URL · HTTPS pending | Both reported insecure context. Timing and traces worked. Codec support remains unknown. USB-C for optional inspection. |
+| iPhone 13 · Chrome | Owner | VP8 180p 5.8/1.3. VP9 720p 48/48 11.8/4. H.264 720p 48/48 24.7/36. AV1 encoder unavailable. |
+| iPhone 13 · Safari | Qualitative | Owner described similar behavior. No separate raw metrics. |
+| iPad 11th generation · Chrome | Owner | VP8 1080p 60/60 22/8.6, VP9 1080p 60/60 24.4/8.9, H.264 1080p 53/60 33.6/39.3. H.264 720p 48/48 23.4/36.5, VP9 720p 48/48 15.1/4.1. |
+| iPad 11th generation · Safari | Owner | VP8 1080p 60/60 22/8.4. H.264 1080p 51/60 41.7/38.7. |
 | macOS WebKit engine | Tested · one unsupported | Nonpersistent WKWebView. Opus, VP8, VP9 and H.264 round trips. AV1 encoder rejected `av01.0.08M.08` at 180p. |
-| Safari macOS | Pending | Installed. Open the file manually, including VoiceOver and background checks. |
+| Safari macOS · M1 | Owner | VP8 1080p 60/60 in 449 ms and H.264 1080p 60/60 in 905 ms. AV1 encoder unavailable. |
 | Firefox, Edge and other browsers | Pending | Firefox and Edge absent here. Use the same portable file where available. Record missing APIs separately. |
+
+Owner observations are individual short trials. Counts are decoded/submitted. Decimal pairs are legacy encode/decode averages in ms. Missing outputs can invalidate positional averages. Both iPad browsers reported zero missing Opus samples, complete VP8/VP9/H.264 360p and unavailable AV1 encoding. Keep the earlier insecure data URL result separate. Delivery method, version and revised timing metrics require confirmation on each device. Use Lightning for iPhone and USB-C for iPad inspection.
 
 ## Repeat locally
 
@@ -39,6 +43,10 @@ An insecure context blocks [WebCodecs](https://www.w3.org/TR/webcodecs/) before 
 4. With touch and then keyboard where available, check labels, visible focus, Stop, live status and report selection. Try VoiceOver or TalkBack, larger text, reduced motion, both themes and rotation. Require readable controls without horizontal scrolling. Run frame timing and A–F replay. Try Opus then each displayed video format at 180p, increasing one step at a time only after complete output and responsive controls. Record unavailable, stopped, missing output and failed separately. Display ticks measure page scheduling, never delivered video FPS.
 5. Start timing, switch apps briefly and return. Repeat across a screen lock and a longer suspension. Expect stopped work or a fresh page after eviction, no automatic restart, and a successful explicit rerun. Record missing lifecycle signals and reloads. Compare three short runs and a minute idle for stutter, sustained memory growth where tools expose it, warmth and system warnings. Stop on pressure, repeated stalls, capture prompts or external requests. Never force memory exhaustion. Thermal observations are manual. Unavailable measurements stay unknown.
 6. Choose a coarse observation. **Show report** selects the last 12 aggregate results in memory. Review before copying locally. Use **Copy report** if supported or copy the selected text manually. Keep only browser/OS major, device class, orientation, inspection status and outcomes alongside the aggregate. No identifiers, media, full URLs, screenshots, raw timelines or automatic uploads. Clear results and close the tab. Save wanted aggregates before testing eviction.
+
+## Comparing configurations
+
+Use **Single codec timing** to compare the same configuration first in batch, then paced. The suite always uses batch. If responsive, try eight seconds paced with one format up to 720p. Stop under pressure. For cold-start checks repeat in fresh browser processes with varied order. Note that OS codec state may survive a process restart. Keep aggregate reports separate for each browser and mode. Compare first output, warm matches, last-window timing, queue peaks, missing outputs and closure. A blank stage latency means matching timestamps were unavailable. A report can show a raw Opus gap alongside complete sample coverage when an exact declared pre-skip explains it.
 
 ## Evidence boundary
 

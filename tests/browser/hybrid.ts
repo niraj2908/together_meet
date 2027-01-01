@@ -9,8 +9,8 @@ type Call = (
 type View = <T>(expression: string) => Promise<T>;
 
 export async function hybrid(call: Call, view: View) {
-  async function until(expr: string) {
-    for (let i = 0; i < 200; i++) {
+  async function until(expr: string, attempts = 200) {
+    for (let i = 0; i < attempts; i++) {
       if (await view(expr)) return;
       await wait(50);
     }
@@ -202,15 +202,76 @@ export async function hybrid(call: Call, view: View) {
   await view(`document.getElementById('suite').click();document.getElementById('stop').click()`);
   assert.equal((await summary()).results.at(-1)?.outcome, "stopped");
   await view("document.getElementById('clear').click()");
+  // Separate the first H.264 initialization from repeated suite timings.
+  // The real cold suite stop is covered by the lab and recorded independently.
+  const select = (value: string) =>
+    view(`(()=>{
+    const codec=document.getElementById('codec');
+    codec.value="${value}";codec.dispatchEvent(new Event("change"));
+  })()`);
+  await select("avc1.42E028");
+  await tap("run");
+  await until("!document.getElementById('stop').disabled");
+  await until(idle, 420);
+  const cold = (await summary()).results.at(-1);
+  assert.ok(
+    cold?.codec === "avc1.42E028" &&
+      (cold.unavailable ||
+        (cold.closed && cold.drained && cold.matched === 20 && cold.missingFrames === 0)),
+  );
+  console.log(
+    "First H.264 (ms)",
+    cold.firstOutputMs,
+    cold.elapsedMs,
+    cold.unavailable ?? cold.assessment,
+  );
+  await wait(1500);
+  await view("document.getElementById('clear').click()");
+  await select("vp8");
   await tap("suite");
   await until("!document.getElementById('stop').disabled");
   await until(idle);
   const suite = await summary();
+  console.log(
+    "Suite timing (ms)",
+    JSON.stringify(
+      suite.results.map((x) => [
+        x.codec,
+        x.outcome ?? x.assessment ?? x.unavailable,
+        x.firstOutputMs,
+        x.elapsedMs,
+        x.peak,
+      ]),
+    ),
+  );
   assert.ok(
     suite.secureContext &&
       suite.results.length === 5 &&
       suite.results.every((x) => x.task === "suite" && (x.closed || x.unavailable)),
   );
+  await view(`(()=>{
+    const el=id=>document.getElementById(id);
+    el("mode").value="extended";el("level").value="3";el("mode").dispatchEvent(new Event("change"));
+  })()`);
+  assert.ok(await view("document.getElementById('run').disabled"));
+  await view(`(()=>{
+    const el=id=>document.getElementById(id);
+    el("mode").value="paced";el("level").value="0";el("mode").dispatchEvent(new Event("change"));
+  })()`);
+  await tap("run");
+  await until("!document.getElementById('stop').disabled");
+  const paced = (await summary()).results.at(-1);
+  assert.ok(
+    paced?.mode === "paced" &&
+      paced.submitted === 20 &&
+      paced.encodedChunks === 20 &&
+      paced.matched === 20 &&
+      paced.drained &&
+      paced.closed &&
+      paced.warmMatches &&
+      paced.duplicateFrames === 0,
+  );
+  assert.ok(!/\b(?:pts|sizes|stamps)\b/i.test(JSON.stringify(paced)));
   // Simulate both clipboard outcomes. Never read or write the system clipboard.
   await view(`(()=>{
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async()=>{throw Error("denied")}},configurable:true});

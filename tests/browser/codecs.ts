@@ -5,8 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { layers } from "../../apps/web/src/media/adaptive.ts";
+import { assess, type Evidence, recommend } from "../../apps/web/src/media/codec.ts";
 import { checkSpace } from "../../tools/resources.ts";
 import { replay } from "../media/trace.ts";
+import { measureCodec } from "./codec-metrics.ts";
 import { sample } from "./codec-sample.ts";
 import { hybrid } from "./hybrid.ts";
 
@@ -186,59 +188,131 @@ try {
 }
 
 async function codecs(product: string, storage: string) {
+  const source = `((measureCodec)=>(${sample.toString()}))(${measureCodec.toString()})`;
   const idle = await resources();
   const sizes = new Map<number, number[]>();
+  const evidence: Evidence[] = [];
   let peak = idle.rss;
   console.log(product, "idle MiB", round(peak));
-  for (const codec of ["opus", "vp8", "vp09.00.40.08", "avc1.42E028", "av01.0.08M.08"]) {
-    for (const { width, height, fps, kbps } of codec === "opus"
-      ? [16, 24].map((kbps) => ({ width: 0, height: 0, fps: 50, kbps }))
-      : layers) {
-      const before = await resources();
-      const result = await view<Awaited<ReturnType<typeof sample>>>(
-        `(${sample.toString()})(${JSON.stringify(codec)},${width},${height},${fps},${kbps})`,
-      );
-      const after = await resources();
-      peak = Math.max(peak, after.rss);
-      assert.equal(requests, 0);
-      const key = `${codec}-${height || kbps}`;
-      if (!result.sizes) {
-        console.log(key, result.status);
-        continue;
+  for (const mode of ["batch", "paced", "extended"] as const)
+    for (const codec of ["opus", "vp8", "vp09.00.40.08", "avc1.42E028", "av01.0.08M.08"]) {
+      for (const { width, height, fps, kbps } of codec === "opus"
+        ? [16, 24].map((kbps) => ({ width: 0, height: 0, fps: 50, kbps }))
+        : layers) {
+        if (
+          mode === "extended" &&
+          !((codec === "vp8" && height === 720) || (codec === "opus" && kbps === 24))
+        )
+          continue;
+        const before = await resources();
+        const result = await view<Awaited<ReturnType<typeof sample>>>(
+          `${source}(${JSON.stringify(codec)},${width},${height},${fps},${kbps},undefined,"${mode}")`,
+        );
+        const after = await resources();
+        peak = Math.max(peak, after.rss);
+        assert.equal(requests, 0);
+        const key = `${mode}-${codec}-${height || kbps}`;
+        if (!("sizes" in result)) {
+          console.log(key, result.status);
+          evidence.push({
+            codec,
+            height,
+            fps,
+            kbps,
+            supported: false,
+            submitted: 0,
+            decodedFrames: 0,
+          });
+          continue;
+        }
+        assert.ok(result.closed && result.delivered && result.sizes.every((n) => n > 0));
+        // Keep only chunk lengths. Opus padding after the last full 20 ms
+        // interval counts in the lab total, outside the repeating replay window.
+        if (
+          mode === "batch" &&
+          ((codec === "opus" && kbps === 24) || codec === "vp8") &&
+          !(result.missingFrames ?? result.missingSamples) &&
+          !result.duplicateChunks &&
+          !result.duplicateFrames
+        )
+          sizes.set(height, result.sizes);
+        let cpu = 0;
+        for (const [id, ms] of after.cpu) cpu += ms - (before.cpu.get(id) ?? ms);
+        const reading = {
+          codec,
+          height,
+          fps,
+          kbps,
+          ...result,
+          supported: true,
+          cpuCores: cpu / result.elapsed,
+        };
+        if (mode !== "batch") {
+          const { sizes: _, ...aggregate } = reading;
+          evidence.push(aggregate);
+        }
+        console.log(
+          key,
+          result.sizes.reduce((a, b) => a + b, 0),
+          result.input,
+          result.sizes.length,
+          result.delivered,
+          result.missingFrames ?? result.missingSamples,
+          result.duplicateChunks,
+          result.duplicateFrames,
+          result.inputsWithoutChunk,
+          result.chunksWithoutOutput,
+          result.matched,
+          result.startupInputs,
+          result.warmMatches,
+          ...[
+            result.firstOutputMs,
+            result.warmEncodeP95,
+            result.warmDecodeP95,
+            result.warmP95,
+            result.tailP95,
+            result.late,
+            result.lateInputs,
+            result.elapsed,
+            cpu,
+            after.rss,
+            result.encodePeak,
+            result.decodePeak,
+            result.waits,
+          ].map((n) => (n === null ? "-" : round(n))),
+          assess(reading),
+        );
       }
-      assert.ok(result.closed && result.delivered && result.sizes.every((n) => n > 0));
-      // Keep only chunk lengths. Opus padding after the last full 20 ms
-      // interval counts in the lab total, outside the repeating replay window.
-      if ((codec === "opus" && kbps === 24) || codec === "vp8") sizes.set(height, result.sizes);
-      let cpu = 0;
-      for (const [id, ms] of after.cpu) cpu += ms - (before.cpu.get(id) ?? ms);
-      console.log(
-        key,
-        result.sizes.reduce((a, b) => a + b, 0),
-        result.input,
-        result.sizes.length,
-        result.delivered,
-        result.samples,
-        ...[
-          result.encodeMs,
-          result.decodeMs,
-          result.maxMs,
-          result.elapsed,
-          cpu,
-          after.rss,
-          result.peak,
-        ].map(round),
-      );
     }
-  }
+  for (const link of [96, 105, 2000, 5000])
+    console.log(
+      "advice",
+      link,
+      JSON.stringify(
+        recommend(evidence, {
+          link,
+          native: null,
+          minHeight: 360,
+          minFps: 15,
+          maxHeight: 1080,
+          videoSlots: 1,
+          allow16: true,
+          allowAV1: false,
+          upgradeReady: true,
+          cpuCores: 1,
+        }),
+      ),
+    );
   const settled = [];
   console.log("warm MiB", round((await resources()).rss));
   if (sizes.has(180))
     for (let i = 0; i < 10; i++) {
       const smoke = await view<Awaited<ReturnType<typeof sample>>>(
-        `(${sample.toString()})("vp8",320,180,10,150)`,
+        `${source}("vp8",320,180,10,150)`,
       );
-      assert.ok(smoke.closed && smoke.delivered === smoke.input);
+      assert.ok(
+        "sizes" in smoke && smoke.closed && smoke.delivered === smoke.input && !smoke.missingFrames,
+      );
       settled.push(round((await resources()).rss));
     }
   const minute = [];
@@ -258,8 +332,18 @@ async function codecs(product: string, storage: string) {
           ([100, 500] as const).map((ms) => replay(seed, side, ms, sizes, fixed)),
         ),
       );
-      const sum = (metric: "heard" | "omitted" | "lost" | "blocked" | "starved" | "spill") =>
-        rows.reduce((n, r) => n + r[metric], 0);
+      const sum = (
+        metric:
+          | "heard"
+          | "omitted"
+          | "lost"
+          | "blocked"
+          | "starved"
+          | "spill"
+          | "belowFloor"
+          | "narrowerPossible"
+          | "otherDenial",
+      ) => rows.reduce((n, r) => n + r[metric], 0);
       assert.ok(rows.every((r) => r.restored === 8 && r.remaining === 0 && r.recovery <= 2000));
       console.log(
         "chunk replay",
@@ -267,6 +351,9 @@ async function codecs(product: string, storage: string) {
           fixed,
           heard: sum("heard"),
           omitted: sum("omitted"),
+          belowFloor: sum("belowFloor"),
+          narrowerPossible: sum("narrowerPossible"),
+          otherDenial: sum("otherDenial"),
           lost: sum("lost"),
           blocked: sum("blocked"),
           starved: sum("starved"),

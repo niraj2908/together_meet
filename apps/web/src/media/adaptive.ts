@@ -1,4 +1,4 @@
-import { Direction, fits, type Sample, wireCost } from "./quality.ts";
+import { Direction, fits, healthy, type Sample, strained, wireCost } from "./quality.ts";
 
 export const layers = [
   { width: 320, height: 180, fps: 10, kbps: 150 },
@@ -19,6 +19,7 @@ type Voice = {
   talking?: boolean;
   quietMs?: number;
   next?: boolean; // preselected floor, before speech
+  allow16?: boolean; // only if a compatible lower Opus rate is already allowed
 };
 type Tile = {
   id: string;
@@ -50,9 +51,10 @@ export type Feedback = Omit<Sample, "audioFits" | "ceiling"> & {
   link: number | null;
   native: number | null;
 };
-type Video = { id: string; layer: (typeof layers)[number] };
+type Video = { id: string; layer: { width: number; height: number; fps: number; kbps: number } };
 type Plan = {
   voices: string[];
+  narrowVoices: string[];
   video: Video[];
   omitted: number;
   audioGap: boolean;
@@ -98,6 +100,7 @@ export class Adaptive {
   private link: number | null = null;
   private native: number | null = null;
   private previous: string[] = [];
+  private narrowUntil = new Map<string, number>();
   private focus = "";
   private changed = 0;
   private pressure = false;
@@ -116,6 +119,7 @@ export class Adaptive {
     this.generation = this.focus = "";
     this.quality = new Direction();
     this.previous = [];
+    this.narrowUntil.clear();
     this.link = this.native = this.estimate = null;
     this.clock = this.observed = this.estimateAt = -1;
     this.pressure = false;
@@ -170,7 +174,7 @@ export class Adaptive {
       this.native = next === null ? null : Math.min(next, this.estimate ?? next);
       this.link = fresh.link;
       this.observed = fresh.at;
-      this.pressure = fresh.cpuLimited || fresh.drops > 8;
+      this.pressure = strained(fresh);
     }
     const unknown = this.link === null && this.native === null;
     const mode = limits[d.mode];
@@ -186,18 +190,36 @@ export class Adaptive {
       fits(this.link, this.native, speech, voices.length, extra, reserve);
     const slots = Math.min(send || unknown ? 1 : 4, d.audioSlots);
     const sources = new Set<string>();
+    const narrowVoices: string[] = [];
     let last: Voice | undefined;
     for (const v of sorted) {
       if (!v.id || sources.has(v.id) || ![16, 24, 32].includes(v.kbps)) continue;
       sources.add(v.id);
       if (voices.length >= slots || !audioFits) continue;
-      if (!fits(this.link, this.native, speech + v.kbps, voices.length + 1, 0, reserve)) {
-        audioFits = false;
-        continue;
+      let rate = v.kbps;
+      const lowUntil = this.narrowUntil.get(v.id);
+      const hold =
+        rate !== 16 &&
+        v.allow16 &&
+        lowUntil !== undefined &&
+        (now < lowUntil || !this.quality.settled || !fresh?.delivered || !healthy(fresh));
+      const full = fits(this.link, this.native, speech + rate, voices.length + 1, 0, reserve);
+      if (!full || hold) {
+        if (
+          !v.allow16 ||
+          rate === 16 ||
+          !fits(this.link, this.native, speech + 16, voices.length + 1, 0, reserve)
+        ) {
+          audioFits = false;
+          continue;
+        }
+        rate = 16;
+        if (!full) this.narrowUntil.set(v.id, now + 20_000);
+        narrowVoices.push(v.id);
       }
-      last = v;
+      last = rate === v.kbps ? v : { ...v, kbps: rate };
       voices.push(v.id);
-      speech += v.kbps;
+      speech += rate;
     }
     // Leave a transition slot free when nobody has requested it.
     if (
@@ -207,11 +229,14 @@ export class Adaptive {
       priority(last, this.previous) === 4
     ) {
       voices.pop();
+      if (narrowVoices.at(-1) === last.id) narrowVoices.pop();
       speech -= last.kbps;
     }
     const audioGap =
       voices.length === 1 && this.previous.length > 0 && !this.previous.includes(voices[0] ?? "");
     this.previous = voices.slice();
+    for (const id of this.narrowUntil.keys())
+      if (!narrowVoices.includes(id)) this.narrowUntil.delete(id);
     const omitted = sources.size - voices.length;
     const limited = omitted > 0;
     const tiles = d.tiles
@@ -293,7 +318,12 @@ export class Adaptive {
     for (const step of steps.slice(0, level)) {
       const previous = video.at(-1);
       if (previous?.id === step.id) video.pop();
-      video.push(step);
+      // Keep the full wire reservation. Fewer frames need not mean fewer bytes.
+      video.push(
+        this.quality.reduceWork && step.layer.fps > 15
+          ? { ...step, layer: { ...step.layer, fps: 15 } }
+          : step,
+      );
     }
     const kbps = video.reduce((sum, x) => sum + x.layer.kbps, 0);
     this.lastHeight = video[0]?.layer.height ?? 0;
@@ -301,6 +331,7 @@ export class Adaptive {
     this.lastRate = kbps;
     return {
       voices,
+      narrowVoices,
       video,
       omitted,
       audioGap,
@@ -314,6 +345,7 @@ export class Adaptive {
           fresh &&
           this.quality.settled &&
           !constrained &&
+          !this.quality.reduceWork &&
           !unknown &&
           video.length &&
           fresh.delivered,

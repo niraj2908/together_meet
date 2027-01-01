@@ -41,6 +41,7 @@ textarea{font:1rem/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 <label>Video only<select id="level" disabled><option value="0">180p · 10 fps</option><option value="1">360p · 15 fps</option><option value="2">720p · 24 fps</option><option value="3">1080p · 30 fps</option></select></label>
 </div>
 <div class="row"><button id="run" disabled aria-describedby="support">Run codec</button><button id="suite" disabled aria-describedby="support">Run suite · audio + 180p</button><button id="timing" disabled>Check frame timing</button><button id="trace" disabled>Replay A–F traces</button><button id="stop" disabled>Stop test</button></div>
+<label>Single codec timing<select id="mode"><option value="batch">Batch · 2 s of input</option><option value="paced">Paced · 2 s</option><option value="extended">Paced · 8 s, up to 720p</option></select></label>
 <p id="status" role="status" aria-atomic="true">Waiting for the local script.</p>
 <p id="layout"></p>
 </section>

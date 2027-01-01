@@ -221,6 +221,36 @@ test("duplicate voice demand cannot displace speech or underprice a transition",
   assert.equal(reserve.omitted, 2);
   assert.equal(reserve.wireKbps, 82.8);
 });
+test("pressure removes optional work, limits decoders and caps fps before stable recovery", () => {
+  const send = harness("send"),
+    down = harness();
+  const d = { ...scenario(5, 1), effectRequested: true, effectHeadroom: true };
+  assert.ok(send.run(60, d).effect);
+  assert.equal(down.run(70, d).video.length, 4);
+  const reduced = send.step(d, { cpuLimited: true });
+  assert.ok(!reduced.effect);
+  assert.equal(reduced.video.length, 1);
+  assert.equal(reduced.video[0]?.layer.fps, 15);
+  assert.equal(down.step(d, { drops: 9 }).video.length, 1);
+  assert.equal(send.run(9, d).video[0]?.layer.fps, 15);
+  assert.equal(send.step(d).video[0]?.layer.fps, 24);
+  const severe = down.step(d, { gap: 300 });
+  assert.equal(severe.video.length, 0);
+  assert.equal(severe.voices.length, 1);
+});
+test("narrow Opus needs explicit compatibility and respects both caps and recovery dwell", () => {
+  const { step } = harness("send");
+  const flexible = { ...basic, voices: [{ id: "v", kbps: 24 as const, allow16: true }] };
+  assert.equal(step(basic, { link: 105 }).voices.length, 0);
+  assert.equal(step(flexible, { link: 100.49 }).voices.length, 0);
+  const low = step(flexible, { link: 100.5 });
+  assert.deepEqual(low.narrowVoices, ["v"]);
+  assert.equal(low.wireKbps, 64.4);
+  for (let i = 0; i < 9; i++) assert.equal(step(flexible, { link: 120 }).wireKbps, 64.4);
+  assert.equal(step(flexible, { link: 120 }, 1999).wireKbps, 64.4);
+  assert.equal(step(flexible, { link: 120 }, 1).wireKbps, 73.6);
+  assert.equal(step(flexible, { link: 120, native: 19.99 }).voices.length, 0);
+});
 test("loss, gap, decode pressure, delay and recovery thresholds", () => {
   for (const stress of [
     { loss: 3.01 },
@@ -285,6 +315,8 @@ for (const seed of [17, 41, 73])
         assert.equal(r.heights.D, 0);
         assert.equal(r.heights[side === "send" ? "Eup" : "Edown"], 0);
         assert.equal(r.omitted, 6000);
+        assert.equal(r.belowFloor, r.omitted);
+        assert.equal(r.otherDenial + r.narrowerPossible, 0);
         assert.equal(r.remaining + r.starved, 0);
         assert.equal(r.burstCount, 8);
         assert.equal(r.restored, r.burstCount);

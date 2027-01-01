@@ -1,4 +1,5 @@
 import { layers } from "../../apps/web/src/media/adaptive.ts";
+import { assess } from "../../apps/web/src/media/codec.ts";
 import { replay } from "../media/trace.ts";
 import { sample } from "./codec-sample.ts";
 
@@ -16,7 +17,8 @@ const status = node("status"),
   report = node<HTMLTextAreaElement>("report");
 const button = (id: string) => node<HTMLButtonElement>(id);
 const round = (n: number) => Math.round(n * 10) / 10;
-const results: Record<string, string | number | boolean>[] = [];
+const results: Record<string, string | number | boolean | null>[] = [];
+const mode = node<HTMLSelectElement>("mode");
 let pending: AbortController | null = null;
 let backgrounds = 0,
   returns = 0,
@@ -64,6 +66,9 @@ function refresh() {
   button("stop").disabled = !pending;
   codec.disabled = !!pending;
   level.disabled = !!pending || codec.value === "opus";
+  mode.disabled = !!pending || !secure;
+  const overBudget = mode.value === "extended" && codec.value !== "opus" && level.value === "3";
+  if (overBudget) button("run").disabled = true;
   button("export").disabled = button("clear").disabled = !!pending;
   node("support").textContent = !supported
     ? "Lifecycle controls unavailable in this browser."
@@ -71,11 +76,13 @@ function refresh() {
       ? "Checks paused. Let the device recover before reassessing."
       : !secure
         ? "Frame timing and offline traces are still available."
-        : pending
-          ? "One check at a time. Stop to change settings."
-          : api()
-            ? "Run one configuration at a time. Start with audio or 180p."
-            : "Selected codec API unavailable. Try another format or run the trace.";
+        : overBudget && !pending
+          ? "For an 8-second paced check, select 720p or lower."
+          : pending
+            ? "One check at a time. Stop to change settings."
+            : api()
+              ? "Run one configuration at a time. Start with audio or 180p."
+              : "Selected codec API unavailable. Try another format or run the trace.";
 }
 function layout() {
   const next = innerWidth > innerHeight;
@@ -151,6 +158,11 @@ async function perform(task: Task, signal: AbortSignal, name: string) {
   }
   if (task === "trace") {
     let starved = 0,
+      belowFloor = 0,
+      narrowerPossible = 0,
+      otherDenial = 0,
+      lost = 0,
+      blocked = 0,
       withheld = 0,
       recoverMs = 0;
     for (const side of ["send", "receive"] as const)
@@ -159,24 +171,46 @@ async function perform(task: Task, signal: AbortSignal, name: string) {
         signal.throwIfAborted();
         const r = replay(seed, side, 100);
         starved += r.starved;
+        belowFloor += r.belowFloor;
+        narrowerPossible += r.narrowerPossible;
+        otherDenial += r.otherDenial;
+        blocked += r.blocked;
+        lost += r.lost;
         withheld += r.omitted;
         recoverMs = Math.max(recoverMs, r.recovery);
       }
     return {
-      data: { starved, withheld, recoverMs },
-      message: `Modeled markers · ${starved} starved, ${withheld} withheld. No network traffic.`,
+      data: {
+        starved,
+        withheld,
+        belowFloor,
+        narrowerPossible,
+        otherDenial,
+        lost,
+        blocked,
+        recoverMs,
+      },
+      message: `Modeled speech · ${belowFloor} below minimum capacity, ${starved} starved, ${lost} lost, ${blocked} blocked by outages.`,
     };
   }
   const audio = name === "opus";
   const { width, height, fps, kbps } = audio
     ? { width: 0, height: 0, fps: 50, kbps: 24 }
     : (layers[task === "suite" ? 0 : Number(level.value)] ?? layers[0]);
-  const key = { codec: name, height };
+  const runMode =
+    task === "suite"
+      ? "batch"
+      : mode.value === "extended"
+        ? "extended"
+        : mode.value === "paced"
+          ? "paced"
+          : "batch";
+  const key = { codec: name, height, fps, kbps, mode: runMode };
   if (!secure) throw Error("context");
   if (!api(name))
     return { data: { ...key, unavailable: "api-missing" }, message: "WebCodecs API unavailable." };
-  const result = await sample(name, width, height, fps, kbps, signal);
-  if (!result.sizes)
+  const result = await sample(name, width, height, fps, kbps, signal, runMode);
+  if (!("sizes" in result))
     return {
       data: { ...key, unavailable: result.status },
       message:
@@ -187,26 +221,40 @@ async function perform(task: Task, signal: AbortSignal, name: string) {
             : "Configuration unavailable. Try another codec or a lower resolution.",
     };
   if (!result.closed) throw Error("cleanup");
+  const assessment = assess({ ...result, codec: name, height, fps, kbps, supported: true });
   const bytes = result.sizes.reduce((sum, b) => sum + b, 0);
-  const missing = audio
-    ? Math.max(0, result.input * 960 - result.samples)
-    : Math.max(0, result.input - result.delivered);
+  const missing = result.missingFrames ?? result.missingSamples;
+  const anomaly = !!(
+    missing ||
+    result.duplicateChunks ||
+    result.duplicateFrames ||
+    result.overlapSamples ||
+    (!audio &&
+      (result.inputsWithoutChunk ||
+        result.chunksWithoutOutput ||
+        result.unmatchedFrames ||
+        result.unmatchedChunks))
+  );
+  const aggregate: Record<string, number | null> = {};
+  for (const [label, value] of Object.entries(result)) {
+    if (label === "elapsed" || label === "input" || label === "delivered") continue;
+    if (typeof value === "number") aggregate[label] = round(value);
+    else if (value === null) aggregate[label] = null;
+  }
   return {
-    pressure: missing > 0 || result.elapsed >= 6000 || result.peak >= 8,
+    pressure: anomaly || result.elapsed >= 6000 || result.peak >= 8,
     data: {
       ...key,
+      ...aggregate,
+      assessment,
       bytes,
-      ...(audio ? { missingSamples: missing } : { missingFrames: missing }),
       inputs: result.input,
       outputs: result.delivered,
       elapsedMs: round(result.elapsed),
-      encodeMs: round(result.encodeMs),
-      decodeMs: round(result.decodeMs),
-      maxMs: round(result.maxMs),
-      peak: result.peak,
+      drained: result.drained,
       closed: true,
     },
-    message: `${name} · ${result.input} inputs, ${result.delivered} outputs, ${bytes} bytes. Codecs closed.${missing ? " Incomplete output." : ""}`,
+    message: `${name} · ${result.submitted} inputs, ${result.encodedChunks} chunks, ${result.delivered} outputs. ${anomaly ? "Check incomplete or repeated output." : assessment === "pace-first" ? "Try paced input next." : assessment === "candidate" ? "Within the local trial budget." : assessment === "slow-start" ? "Slow startup. Retest separately." : "Check processing pressure and try a lower setting."}`,
   };
 }
 async function start(task: Task) {
@@ -246,8 +294,7 @@ async function start(task: Task) {
       if ("unavailable" in result.data && result.data.unavailable) unavailable++;
       status.textContent = result.message;
       if (suite && result.pressure) {
-        status.textContent =
-          "Suite stopped after slow, queued or incomplete output. Let the device rest.";
+        status.textContent = `Suite stopped at ${name} after slow, queued or incomplete output. ${jobs.length - i - 1} checks untested. Let the device rest.`;
         return;
       }
     }
@@ -279,7 +326,10 @@ codec.onchange = () => {
   conceal();
   refresh();
 };
-level.onchange = conceal;
+mode.onchange = level.onchange = () => {
+  conceal();
+  refresh();
+};
 pressure.onchange = () => {
   conceal();
   if (stressed()) {
@@ -301,7 +351,7 @@ button("export").onclick = () => {
   node("review").hidden = false;
   report.value = JSON.stringify(
     {
-      version: 2,
+      version: 4,
       secureContext: secure,
       ...(secure ? { audioAPI: api("opus"), videoAPI: api("vp8") } : {}),
       backgrounds,

@@ -44,7 +44,19 @@ export type Sample = {
   rtt: number;
   delivered: boolean;
 };
+export function strained(s: Omit<Sample, "audioFits" | "ceiling">) {
+  return (
+    s.loss > 3 || s.jitter > 40 || s.drops > 8 || s.cpuLimited || (s.rtt > 350 && s.risingQueue)
+  );
+}
+export function healthy(s: Omit<Sample, "audioFits" | "ceiling">) {
+  return !strained(s) && s.loss < 1 && s.jitter < 25 && s.concealed < 1 && s.drops < 3;
+}
 export class Direction {
+  private reducedAt: number | null = null;
+  get reduceWork() {
+    return this.reducedAt !== null;
+  }
   private healthy = 0;
   private strained = 0;
   private lastChange = 0;
@@ -79,11 +91,17 @@ export class Direction {
     if (!this.enabled) return 0;
     if (!Number.isSafeInteger(now) || now < 0 || now < this.last) return this.stop();
     if (s && (!s.audioFits || s.loss > 8 || s.concealed > 5 || s.gap >= 300)) {
+      this.reducedAt = now;
       this.last = now;
       return this.change(0, now);
     }
     if (s && (!Number.isSafeInteger(s.ceiling) || s.ceiling < 0)) return this.stop();
     if (s) this.limit(now, s.ceiling);
+    const pressure = !!s && strained(s);
+    if (pressure) {
+      this.reducedAt = now;
+      this.healthy = 0;
+    }
     if (this.last >= 0 && now - this.last < 2000) return this.rung;
     const stale = this.last >= 0 && now - this.last > 6000;
     if (this.last >= 0 && now - this.last >= 4000) this.strained = this.healthy = 0;
@@ -102,13 +120,18 @@ export class Direction {
     }
     this.missing = 0;
     this.lastVote = now;
-    const pressure =
-      s.loss > 3 || s.jitter > 40 || s.drops > 8 || s.cpuLimited || (s.rtt > 350 && s.risingQueue);
-    const clear = !pressure && s.loss < 1 && s.jitter < 25 && s.concealed < 1 && s.drops < 3;
+    const clear = healthy(s);
     this.strained = pressure ? this.strained + 1 : 0;
     this.healthy = clear ? this.healthy + 1 : 0;
     if (this.strained >= 2 && now - this.lastChange >= 4000)
       return this.change(Math.max(0, this.rung - 1), now);
+    if (
+      this.reducedAt !== null &&
+      this.healthy >= 10 &&
+      s.delivered &&
+      now - this.reducedAt >= 20000
+    )
+      this.reducedAt = null;
     if (
       this.healthy >= 10 &&
       now - this.lastChange >= 20000 &&

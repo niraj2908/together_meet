@@ -32,7 +32,37 @@ try {
   );
   const output = execFileSync(host, [page], { timeout: 45000, encoding: "utf8", maxBuffer: 65536 });
   const report = JSON.parse(output);
-  console.log("macOS WebKit", JSON.stringify(report));
+  const opus = report.results.find((row: { codec: string }) => row.codec === "opus");
+  if (opus?.closed) {
+    assert.equal(opus.matched, opus.submitted);
+    assert.equal(opus.rawTimelineGap, opus.alignedSamples + opus.missingSamples);
+    console.log(
+      "Opus · pre-skip, raw gap, aligned, missing",
+      opus.preSkip,
+      opus.rawTimelineGap,
+      opus.alignedSamples,
+      opus.missingSamples,
+    );
+  }
+  console.log(
+    "macOS WebKit",
+    JSON.stringify({
+      skipped: report.skipped,
+      checks: report.results.map(
+        (r: { assessment?: string; unavailable?: string; task: string }) =>
+          r.assessment ?? r.unavailable ?? r.task,
+      ),
+      paced: report.paced,
+    }),
+  );
+  if (!report.skipped.includes("vp8")) {
+    const paced = report.paced;
+    assert.equal(paced?.mode, "paced");
+    assert.ok(
+      paced.unavailable ||
+        (paced.matched === 20 && paced.drained && paced.closed && paced.warmMatches > 0),
+    );
+  }
   assert.ok(report.rotations >= 2);
   assert.equal(report.results[0]?.starved, 0);
   assert.equal(report.results[1]?.frames, 120);

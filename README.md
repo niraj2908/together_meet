@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 3A-R5](docs/reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) compares synthetic batch and paced codec runs, measures timestamp coverage and recommends local configurations within explicit resource limits. Actual media transport remains disabled.
+
 [Stage 3A-R4 · device lab](docs/engineering/OFFLINE_BROWSER_MATRIX.md) adds optional isolated HTTPS for synthetic checks. `pnpm lab:https` binds only to Mac loopback by default. Physical access requires separate owner approval, one named interface, one device and temporary device trust. No application routes or network media.
 
 [Stage 3A-R3](docs/reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) exercises directional quality limits, synthetic WebCodecs round trips and offline network models. The lab is separate from the application. Meetings still carry no media. Generate the portable synthetic lab with `pnpm lab:offline` and follow the [browser and device checklist](docs/engineering/OFFLINE_BROWSER_MATRIX.md).

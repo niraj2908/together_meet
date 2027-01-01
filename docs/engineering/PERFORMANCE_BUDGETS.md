@@ -46,6 +46,10 @@ The final preview redesign at `a81c32c` supersedes those pre-redesign delivery f
 
 [Stage 3A-R3](../reports/STAGE_03_A_R3_OFFLINE_ADAPTIVE_MEDIA.md) measures codec callbacks, process samples and pure decisions separately. Keep the lab and offline controller outside the application entry. Capability detection and short synthetic runs cannot qualify a device tier. The [portable checks](OFFLINE_BROWSER_MATRIX.md) keep one job active, abort on background or reported pressure, expire at 20 s while timers run, and keep at most 12 summary rows. Never resume a stopped task automatically.
 
+[Stage 3A-R5](../reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) adds **offline trial filters**. Keep the five-codec suite batched. Single runs offer two seconds batched or paced, plus an eight-second paced window up to 720p (400 audio blocks or 192 video frames). One job, four queued encodes, eight queued decodes, 1.5 s drain-wait bound and the existing page watchdog. Keep timing arrays local to one job.
+
+For recommendations require clean drain and closure, complete coverage, sampled peak below eight, first output within 1 s, no missed input periods, ≥10 warm matches, ≤5% late and a warm empirical p95 within one video interval or two 20 ms Opus blocks. The second block allows for codec priming. Check the last two seconds separately for eight-second runs. These conservative screening thresholds require physical calibration. Exclude setup from warm callback comparisons and never infer sustained capacity from these small samples.
+
 [Stage 2.4 validation](MEDIA_VALIDATION.md) defines proposed SLIs, thresholds, cohort sizes and failure experiments. Compare [estimated wire and compute demand](../infrastructure/MEDIA_CAPACITY.md) with observed usage before reserving resources. No meeting media measurements exist yet.
 
 Keep basic workflows available without installing models, permitting optional storage or enabling acceleration. Expensive features require separate CPU, memory, transfer, cache, battery and degradation budgets before adoption. Keep accessibility and account protections intact. See [adaptive behavior](../architecture/ADAPTIVE_CLIENT_ARCHITECTURE.md).

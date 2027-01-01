@@ -1,4 +1,7 @@
-// Shared by the standalone offline lab and the Chrome pipe. Keep self-contained.
+import { measureCodec, type Stamp } from "./codec-metrics.ts";
+
+export type RunMode = "batch" | "paced" | "extended";
+// Shared by the standalone offline lab and the Chrome pipe.
 // No MediaStream, device, playback, transport, storage or encoded output export.
 export async function sample(
   codec: string,
@@ -7,6 +10,7 @@ export async function sample(
   fps: number,
   kbps: number,
   signal?: AbortSignal,
+  mode: RunMode = "batch",
 ) {
   const audio = codec === "opus";
   const config = {
@@ -18,7 +22,16 @@ export async function sample(
     latencyMode: "realtime" as const,
   };
   const sound = { codec, sampleRate: 48000, numberOfChannels: 1, bitrate: kbps * 1000 };
-  const input = audio ? 100 : fps * 2;
+  const input = fps * (mode === "extended" ? 8 : 2);
+  if (
+    !Number.isInteger(input) ||
+    input <= 0 ||
+    input > 400 ||
+    (audio
+      ? fps !== 50
+      : fps > 30 || width > 1920 || height > 1080 || (mode === "extended" && height > 720))
+  )
+    throw Error("lab budget");
   const started = performance.now();
   if (
     audio
@@ -49,27 +62,30 @@ export async function sample(
     !audio && typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : null;
   const ctx = audio ? null : (surface?.getContext("2d") ?? canvas.getContext("2d"));
   if (!audio && !ctx) return { status: "canvas-unavailable" };
-  const begin: number[] = [],
-    compressed: number[] = [],
+  const begin: Stamp[] = [],
+    compressed: Stamp[] = [],
+    outputs: Stamp[] = [],
     sizes: number[] = [];
-  let frames = 0,
-    samples = 0,
-    delivered = 0,
-    encodeMs = 0,
-    decodeMs = 0,
-    maxMs = 0,
-    peak = 0;
+  let samples = 0,
+    encodePeak = 0,
+    decodePeak = 0,
+    waits = 0,
+    waitMs = 0,
+    lateInputs = 0,
+    maxLagMs = 0;
   let failure = "";
+  let preSkip = 0;
   const error = (e: DOMException) => {
     failure = e.name;
   };
-  const encoded = (bytes: number) => {
-    const index = sizes.length;
-    if (index >= input + 2 || !bytes) failure = "invalid chunk";
-    const t = performance.now();
-    compressed.push(t);
+  const encoded = (bytes: number, pts: number) => {
+    if (sizes.length >= input + 2 || !bytes || decoder.decodeQueueSize >= 8) {
+      failure = "chunk budget";
+      return false;
+    }
+    compressed.push({ pts, at: performance.now() });
     sizes.push(bytes);
-    encodeMs += t - (begin[Math.min(index, input - 1)] ?? t);
+    return true;
   };
   const decoded = (frame: VideoFrame | AudioData) => {
     try {
@@ -78,10 +94,13 @@ export async function sample(
         samples += frame.numberOfFrames;
       } else if (frame.displayWidth !== width || frame.displayHeight !== height)
         failure = "video size";
-      const t = performance.now();
-      decodeMs += t - (compressed[frames] ?? t);
-      maxMs = Math.max(maxMs, t - (begin[Math.min(frames, input - 1)] ?? t));
-      frames++;
+      if (outputs.length >= input + 2) failure = "output budget";
+      else
+        outputs.push({
+          pts: frame.timestamp,
+          at: performance.now(),
+          ...("numberOfFrames" in frame ? { samples: frame.numberOfFrames } : {}),
+        });
     } finally {
       frame.close();
     }
@@ -96,9 +115,25 @@ export async function sample(
           output(chunk, meta) {
             if (!(decoder instanceof AudioDecoder) || decoder.state === "closed" || signal?.aborted)
               return;
+            // RFC 7845 section 5.1. Read only the optional Opus identification
+            // header, never the encoded audio. This fixture uses mono 48 kHz.
+            const description = meta?.decoderConfig?.description;
+            if (!compressed.length && description && description.byteLength >= 19) {
+              const header = ArrayBuffer.isView(description)
+                ? new DataView(description.buffer, description.byteOffset, description.byteLength)
+                : new DataView(description);
+              if (
+                header.getUint32(0) === 0x4f707573 &&
+                header.getUint32(4) === 0x48656164 &&
+                header.getUint8(8) === 1 &&
+                header.getUint8(9) === 1
+              )
+                preSkip = header.getUint16(10, true);
+            }
             if (meta?.decoderConfig) decoder.configure(meta.decoderConfig);
-            encoded(chunk.byteLength);
+            if (!encoded(chunk.byteLength, chunk.timestamp)) return;
             decoder.decode(chunk);
+            decodePeak = Math.max(decodePeak, decoder.decodeQueueSize);
           },
         })
       : new VideoEncoder({
@@ -107,8 +142,9 @@ export async function sample(
             if (!(decoder instanceof VideoDecoder) || decoder.state === "closed" || signal?.aborted)
               return;
             if (meta?.decoderConfig) decoder.configure(meta.decoderConfig);
-            encoded(chunk.byteLength);
+            if (!encoded(chunk.byteLength, chunk.timestamp)) return;
             decoder.decode(chunk);
+            decodePeak = Math.max(decodePeak, decoder.decodeQueueSize);
           },
         });
   const encoder = (() => {
@@ -130,16 +166,42 @@ export async function sample(
   try {
     if (audio) (encoder as AudioEncoder).configure(sound);
     else (encoder as VideoEncoder).configure(config);
+    let epoch = performance.now();
+    const period = 1000 / fps;
     for (let i = 0; i < input; i++) {
+      if (mode !== "batch") {
+        const delay = epoch + i * period - performance.now();
+        if (delay > 0) await new Promise((done) => setTimeout(done, Math.ceil(delay)));
+      }
       signal?.throwIfAborted();
       if (failure) throw Error(failure);
       // Let the decoder drain. Flushing Opus mid-stream repeatedly pads the tail.
       const waitStart = performance.now();
-      while ((audio && i - frames >= 4) || decoder.decodeQueueSize >= 4) {
+      let waited = false;
+      while (
+        (audio && i - outputs.length >= 4) ||
+        encoder.encodeQueueSize >= 4 ||
+        decoder.decodeQueueSize >= 4
+      ) {
+        waited = true;
         signal?.throwIfAborted();
         if (failure || performance.now() - waitStart > 1500)
           throw Error(failure || "drain timeout");
         await new Promise((done) => setTimeout(done, 1));
+      }
+      signal?.throwIfAborted();
+      if (waited) {
+        waits++;
+        waitMs += performance.now() - waitStart;
+      }
+      if (mode !== "batch") {
+        const lag = performance.now() - epoch - i * period;
+        maxLagMs = Math.max(maxLagMs, lag);
+        // Rebase after a missed slot. Never flood the encoder to catch up.
+        if (lag >= period) {
+          lateInputs++;
+          epoch += lag;
+        }
       }
       const timestamp = Math.round((i * 1e6) / fps);
       if (audio) {
@@ -156,7 +218,7 @@ export async function sample(
           timestamp,
         });
         try {
-          begin.push(performance.now());
+          begin.push({ pts: timestamp, at: performance.now() });
           (encoder as AudioEncoder).encode(frame);
         } finally {
           frame.close();
@@ -176,38 +238,51 @@ export async function sample(
         }
         const frame = new VideoFrame(ctx.canvas, { timestamp });
         try {
-          begin.push(performance.now());
+          begin.push({ pts: timestamp, at: performance.now() });
           (encoder as VideoEncoder).encode(frame, { keyFrame: i % fps === 0 });
         } finally {
           frame.close();
         }
       }
-      peak = Math.max(peak, encoder.encodeQueueSize, decoder.decodeQueueSize);
-      if ((!audio && i % 4 === 3) || i === input - 1) {
+      encodePeak = Math.max(encodePeak, encoder.encodeQueueSize);
+      if ((mode === "batch" && !audio && i % 4 === 3) || i === input - 1) {
         await encoder.flush();
         if (decoder.decodeQueueSize > 8) throw Error("decode budget");
-        peak = Math.max(peak, decoder.decodeQueueSize);
       }
     }
-    await decoder.flush();
-    delivered = frames;
-    if (failure || !delivered || peak > 8 || encoder.encodeQueueSize || decoder.decodeQueueSize)
+    if (decoder.state === "configured") await decoder.flush();
+    if (
+      failure ||
+      encodePeak > 4 ||
+      decodePeak > 8 ||
+      encoder.encodeQueueSize ||
+      decoder.decodeQueueSize
+    )
       throw Error(failure || "drain");
   } finally {
     signal?.removeEventListener("abort", close);
     close();
   }
+  const closed = encoder.state === "closed" && decoder.state === "closed";
+  const elapsed = performance.now() - started;
+  const metrics = measureCodec(begin, compressed, outputs, fps, audio, started, preSkip);
   return {
     status: "ok",
     input,
     sizes,
-    delivered,
+    delivered: outputs.length,
     samples,
-    peak,
-    elapsed: performance.now() - started,
-    encodeMs: encodeMs / sizes.length,
-    decodeMs: decodeMs / delivered,
-    maxMs,
-    closed: encoder.state === "closed" && decoder.state === "closed",
+    mode,
+    elapsed,
+    encodePeak,
+    decodePeak,
+    peak: Math.max(encodePeak, decodePeak),
+    waits,
+    waitMs,
+    lateInputs,
+    maxLagMs,
+    drained: true,
+    closed,
+    ...metrics,
   };
 }
