@@ -6,6 +6,8 @@ Together Meet is a planned multilingual, browser-first communication platform. A
 
 ## Status
 
+[Stage 3A-R6](docs/reports/STAGE_03_A_R6_FORWARDING_QUALIFICATION.md) provides an offline forwarding test harness. A two-person WebRTC trial remains blocked on enforceable worker and relay deadlines, independent observation and control capacity.
+
 [Stage 3A-R5](docs/reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) compares synthetic batch and paced codec runs, measures timestamp coverage and recommends local configurations within explicit resource limits. Actual media transport remains disabled.
 
 [Stage 3A-R4 · device lab](docs/engineering/OFFLINE_BROWSER_MATRIX.md) adds optional isolated HTTPS for synthetic checks. `pnpm lab:https` binds only to Mac loopback by default. Physical access requires separate owner approval, one named interface, one device and temporary device trust. No application routes or network media.

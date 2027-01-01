@@ -6,8 +6,14 @@ export type Proof = Readonly<{
   validated: number;
   until: number;
 }>;
-type Clock = { now: number; uncertainty: number; continuous: boolean };
-type Packet = { at: number; bytes: number; kind: "audio" | "video" | "repair" };
+export type Clock = { now: number; uncertainty: number; continuous: boolean };
+type Packet = {
+  at: number;
+  bytes: number;
+  kind: "audio" | "video" | "repair";
+  counter: number;
+  cutoff: number;
+};
 const natural = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
 // Synthetic single-use rendezvous. Callers supply labels, never credentials.
@@ -50,6 +56,12 @@ export class ShadowPath {
   get pending() {
     return this.queue.length;
   }
+  get queuedBytes() {
+    return this.bytes;
+  }
+  get cutoff() {
+    return this.stopped ? 0 : this.deadline;
+  }
   stop() {
     this.stopped = true;
     this.bytes = 0;
@@ -91,12 +103,12 @@ export class ShadowPath {
     return this.current(c);
   }
 
-  private fits(c: Clock, tail: number) {
+  fits(c: Clock, tail: number) {
     if (!this.current(c) || !natural(tail)) return this.stop();
     return c.now + c.uncertainty + tail < this.deadline || this.stop();
   }
 
-  enqueue(kind: Packet["kind"], bytes: number, c: Clock, tail: number) {
+  enqueue(kind: Packet["kind"], bytes: number, c: Clock, tail: number, counter = 0) {
     if (
       !this.fits(c, tail) ||
       !natural(bytes) ||
@@ -105,16 +117,22 @@ export class ShadowPath {
       this.queue.length >= 64
     )
       return false;
-    this.queue.push({ at: c.now, kind, bytes });
+    this.queue.push({ at: c.now, kind, bytes, counter, cutoff: this.deadline });
     this.bytes += bytes;
     return true;
   }
 
   dequeue(c: Clock, tail: number) {
-    if (!this.fits(c, tail)) return false;
+    return this.take(c, tail) !== undefined;
+  }
+
+  take(c: Clock, tail: number) {
+    if (!this.fits(c, tail)) return;
     const item = this.queue.shift();
-    if (!item) return false;
+    if (!item) return;
     this.bytes -= item.bytes;
-    return c.now - item.at <= (item.kind === "audio" ? 120 : 80);
+    // Renewal must not refresh the lifetime of an already queued copy.
+    if (c.now + c.uncertainty + tail >= item.cutoff) return;
+    return c.now - item.at <= (item.kind === "audio" ? 120 : 80) ? item : undefined;
   }
 }

@@ -4,6 +4,8 @@
 
 ## Decision boundary
 
+The [R6 source check and adapter harness](../../reports/STAGE_03_A_R6_FORWARDING_QUALIFICATION.md) retain this hold. Require an enforceable upper bound through every final send before attaching a candidate. Passing the offline replay alone cannot qualify a build.
+
 A process can pass a deadline check, stall, then hand an obsolete packet to a socket. A timely handoff can also leave a retransmission buffered beyond expiry at the operator’s relay. Neither path needs another signaling decision. [3A](../../reports/STAGE_03_A_MEDIA_PREFLIGHT.md) found the exposure. [3A-R1](../../reports/STAGE_03_A_R1_AUTHORITY_AND_BURST.md) bounded 823 local counter emissions, including a final partition upper bound of 9.932 s against 9.997 s. Its 50 ms precaution cannot establish a worst-case OS delay. No late SFU send was observed because no SFU ran.
 
 **Enforcement contract.** Start paused. Bind room, breakout, device, source, audience and generation. At enqueue, dequeue and every retry require `upper-bound primary now + worst remaining controlled residence < D`. Take the earliest sender or receiver validation + 10 s and all earlier owner, session, contact, room and policy limits. Revocation immediately denies new decisions and caps isolated egress at min(D, commit + 10 s). Purge on known stop. Deduct full uncertainty once. Deny at equality, above 250 ms uncertainty, on clock regression or lost continuity. Revalidate after suspension. Every downstream queue needs expiry or a defensible finite bound. A sample maximum is insufficient.

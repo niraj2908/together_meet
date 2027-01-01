@@ -1,5 +1,9 @@
 # Engineering progress
 
+## Stage 3A-R6 · 2027-01-02
+
+[Forwarding qualification](docs/reports/STAGE_03_A_R6_FORWARDING_QUALIFICATION.md) adds a candidate adapter contract, paired lease and queue checks, virtual fault replay and independent counter reconciliation. 141 unit and six integration tests passed, plus five reported PostgreSQL control tests. No actual egress was measured. Keep the network media hold.
+
 ## Stage 3A-R5 · 2027-01-01
 
 [Physical findings and adaptive codecs](docs/reports/STAGE_03_A_R5_ADAPTIVE_CODECS.md) records the owner's Apple observations separately from instrumented local trials. Timestamp and sample coverage, startup and paced measurements now inform advisory codec choices. Narrow Opus requires explicit compatibility. All 36,000 withheld markers in six nominal traces fell below the existing speech floor. `pnpm check` passed 128 unit and six integration tests. Chrome and macOS WebKit lab checks passed. Repeat the revised tests on physical devices before qualification. No network media, device capture or Stage 3B clearance.
